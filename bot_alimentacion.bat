@@ -1,14 +1,15 @@
 @echo off
 setlocal
-title GR_VODAFONE - Bot de alimentacion
+title GR_VODAFONE - Bot de actualizacion y analisis GTR
 REM ==========================================================================
-REM  Bot de alimentacion del dashboard GR_VODAFONE
-REM  Vigila D:\GR_VODAFONE y sube al almacenamiento de produccion los Excel
-REM  nuevos o modificados. Doble clic para arrancar. Ctrl+C para parar.
+REM  Bot GR_VODAFONE: lee D:\GR_VODAFONE, sube a produccion (si hay bucket),
+REM  genera el informe GTR y envia el aviso por email.
 REM
-REM  Opciones:  bot_alimentacion.bat            -> vigila en bucle (cada 5 min)
-REM             bot_alimentacion.bat simular    -> valida sin subir nada
-REM             bot_alimentacion.bat una-vez    -> un solo ciclo
+REM  bot_alimentacion.bat               -> una ejecucion ahora (solo si hay cambios)
+REM  bot_alimentacion.bat forzar        -> informe y aviso aunque no haya cambios
+REM  bot_alimentacion.bat probar-email  -> envia un email de prueba
+REM  bot_alimentacion.bat simular       -> valida los Excel sin subir ni avisar
+REM  bot_alimentacion.bat programar     -> lo deja en segundo plano (Programador de tareas)
 REM ==========================================================================
 cd /d "%~dp0"
 
@@ -17,32 +18,27 @@ if errorlevel 1 (
   echo [ERROR] No se encuentra Python. Instala Python 3.11+ y marca "Add python.exe to PATH".
   pause & exit /b 1
 )
-
 if not exist ".venv\Scripts\python.exe" (
   echo [1/2] Creando entorno virtual por primera vez...
   python -m venv .venv || (echo [ERROR] No se pudo crear el entorno virtual & pause & exit /b 1)
-  echo [2/2] Instalando dependencias...
+  echo [2/2] Instalando librerias...
   ".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
-  ".venv\Scripts\python.exe" -m pip install -r requirements.txt || (echo [ERROR] Fallo instalando dependencias & pause & exit /b 1)
+  ".venv\Scripts\python.exe" -m pip install -r requirements.txt || (echo [ERROR] Fallo instalando librerias & pause & exit /b 1)
 )
-
 if not exist ".env" (
   copy ".env.example" ".env" >nul
-  echo [AVISO] Se ha creado el archivo .env. Rellena S3_BUCKET, S3_ENDPOINT_URL,
-  echo         AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY y vuelve a ejecutar.
+  echo [AVISO] Se ha creado .env. Rellena los datos de correo (SMTP_* y ALERTA_EMAIL_PARA),
+  echo         guarda y vuelve a ejecutar.
   notepad ".env"
   pause & exit /b 1
 )
 
-if /i "%~1"=="simular" (
-  ".venv\Scripts\python.exe" scripts\bot_alimentacion.py --simular
-  pause & exit /b %errorlevel%
-)
-if /i "%~1"=="una-vez" (
-  ".venv\Scripts\python.exe" scripts\bot_alimentacion.py --una-vez
-  exit /b %errorlevel%
-)
+set PY=".venv\Scripts\python.exe" scripts\bot_alimentacion.py
+if /i "%~1"=="forzar"       ( %PY% --forzar        & pause & exit /b )
+if /i "%~1"=="probar-email" ( %PY% --probar-email  & pause & exit /b )
+if /i "%~1"=="simular"      ( %PY% --simular       & pause & exit /b )
+if /i "%~1"=="bucle"        ( %PY% --bucle         & pause & exit /b )
+if /i "%~1"=="programar"    ( call scripts\instalar_bot_windows.bat & exit /b )
 
-echo Bot en marcha. Registro: logs\bot.log y logs\bot_envios.csv. Ctrl+C para detener.
-".venv\Scripts\python.exe" scripts\bot_alimentacion.py
+%PY%
 pause

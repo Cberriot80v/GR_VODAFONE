@@ -19,6 +19,11 @@ data/*
 credentials*.json
 service_account*.json
 
+# --- Informes generados (contienen nombres de agentes) ---
+informes/
+*.html
+!src/**/*.html
+
 # --- Logs y temporales ---
 logs/*
 !logs/.gitkeep

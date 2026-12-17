@@ -105,20 +105,36 @@ Diagnóstico de estructura sin abrir la app: `python scripts\diagnostico.py D:\G
 
 Si llega un Excel con una estructura nueva, añade un `SheetSchema` en `src/gr_vodafone/data/schemas.py`.
 
-## Bot de alimentación (PC → producción)
+## Bot de actualización y análisis GTR (vive en tu PC)
 
-`bot_alimentacion.bat` vigila `D:\GR_VODAFONE` y sube al bucket de producción los Excel nuevos o modificados.
-El dashboard en la nube los lee en la siguiente visita.
+`bot_alimentacion.bat` revisa `D:\GR_VODAFONE`. Cuando hay Excel nuevos o modificados (el corte diario):
 
-- **Primera vez:** doble clic en `bot_alimentacion.bat`. Crea el entorno, instala dependencias y abre `.env`
-  para que rellenes `S3_BUCKET`, `S3_ENDPOINT_URL` (solo R2/MinIO), `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`.
-- **Probar sin subir:** `bot_alimentacion.bat simular`.
-- **Arranque automático:** ejecuta una vez `scripts\instalar_bot_windows.bat` (tarea cada 10 minutos).
-- Solo sube lo que cambió (huella SHA-256), ignora temporales `~$` y archivos que se están copiando.
-  Valida cada Excel antes de subirlo y rechaza los que no tienen hojas de detalle.
-- Cuando llega un corte nuevo (`..._18122026.xlsx`), el anterior del mismo backlog pasa a `historico/`, así no se
-  duplican datos. El dashboard aplica la misma regla en local.
-- Trazabilidad: `logs\bot_envios.csv` (fecha, acción, archivo, huella) y `logs\bot.log`.
+1. Los valida (rechaza archivos corruptos o sin hojas de detalle) y, si hay bucket configurado, los sube a producción.
+2. Genera el **informe GTR** (HTML + Excel) en `INFORMES_DIR`, con:
+   - semáforo de la tasa del mes frente a la media de los 3 meses anteriores;
+   - cambios desde la última carga;
+   - mes en curso frente al mismo tramo del mes anterior;
+   - desglose por línea de negocio y motivos que suben o bajan;
+   - backlog pendiente por antigüedad y agentes en alerta;
+   - conclusiones del analista.
+3. Envía el aviso por **email** (con el informe adjunto) y una notificación de Windows.
+
+Si no hay cambios, no hace nada ni avisa. Si falla, avisa del error.
+
+| Comando | Qué hace |
+|---|---|
+| `bot_alimentacion.bat` | Una ejecución ahora (la primera vez crea el entorno e instala las librerías) |
+| `bot_alimentacion.bat probar-email` | Envía un email de prueba |
+| `bot_alimentacion.bat forzar` | Informe y aviso aunque no haya cambios |
+| `bot_alimentacion.bat simular` | Valida los Excel sin subir ni avisar |
+| `bot_alimentacion.bat programar` | Lo deja en segundo plano: cada día desde `BOT_HORA_INICIO`, cada `BOT_REPETIR_MINUTOS`, oculto, despertando el PC y sin solaparse |
+
+Configuración del correo en `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERTA_EMAIL_PARA`
+(Outlook/Office 365: `smtp.office365.com:587`; Gmail: `smtp.gmail.com:587` con contraseña de aplicación).
+
+Trazabilidad: `logs\bot.log`, `logs\bot_envios.csv` (subidas) y un informe fechado por cada actualización.
+Cuando llega un corte nuevo (`..._18122026.xlsx`), el anterior del mismo backlog deja de usarse (y en el bucket pasa a
+`historico/`), así no se duplican datos.
 
 ## Producción (Streamlit Community Cloud)
 

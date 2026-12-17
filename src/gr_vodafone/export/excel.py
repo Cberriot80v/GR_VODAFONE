@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 from datetime import datetime
 
 import pandas as pd
@@ -28,7 +29,7 @@ def to_excel_bytes(sheets: dict[str, pd.DataFrame], meta: dict | None = None) ->
         for name, df in sheets.items():
             if df is None or df.empty:
                 continue
-            sheet = name[:31]
+            sheet = re.sub(r"[\[\]:*?/\\]", "-", name)[:31]
             _prepare(df).to_excel(writer, sheet_name=sheet, index=False)
             ws = writer.sheets[sheet]
             from openpyxl.styles import Font, PatternFill
