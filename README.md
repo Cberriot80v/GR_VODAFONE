@@ -186,4 +186,17 @@ Desarrollo local → pytest → git commit → git push → GitHub (CI) → Stre
 
 ## Dashboard web (sin instalar nada)
 
-`docs/index.html`: dashboard HTML con usuario y contraseña. Los Excel se cargan en el navegador y se procesan allí: no se suben a ningún servidor ni a GitHub. Para cambiar las credenciales, reemplaza `CRED_HASHES` por el SHA-256 de `usuario:contraseña`.
+`docs/index.html`: dashboard HTML con usuario y contraseña y dos perfiles:
+
+- **Back Office** (`perfil back`): carga los Excel y actualiza los datos.
+- **Dirección** (`perfil jefe`): solo lectura; no ve la opción de cargar.
+
+Los Excel se leen en el navegador. Solo se guarda un **resumen agregado** (mes, línea, agente, estado, motivo y conteos), nunca filas de clientes:
+en la versión alojada en Claude se guarda en su base de datos compartida (Dirección la ve sin cargar nada); fuera de ella, en el navegador (`localStorage`).
+Nada se sube a GitHub.
+
+- Conteo por defecto **por clientes**: Vodafone columna `CLIENTE = 1`, Lowi columna `CL UNICOS = 1` (selector "Contar por" para ver líneas).
+- Pestaña **Comparativa mensual** (mes A vs mes B por línea, motivo y agente) y tablas mes a mes.
+- Botón **Informe PDF** con resumen, lo detectado, comparativa del último mes, evolución, motivos y agentes.
+
+Para cambiar las credenciales, edita `CREDS`: clave = SHA-256 de `usuario:contraseña` (`python scripts/hash_password.py`), valor = `back` o `jefe`.

@@ -4,41 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GR_VODAFONE · Control y Análisis de Cancelaciones</title>
-<meta name="claude:search" content="Dashboard ejecutivo de control y análisis de cancelaciones e instalaciones con acceso por usuario y contraseña. Se cargan los Excel de seguimiento en el navegador y muestra KPI, motivos de cancelación, ranking de agentes y análisis cuantitativo. Diseño corporativo en rojo con tarjetas KPI y gráficos interactivos.">
+<meta name="claude:search" content="Dashboard ejecutivo de control y análisis de cancelaciones e instalaciones con acceso por usuario y contraseña, perfil Back Office que carga los Excel y perfil Dirección de solo lectura. Muestra KPI por clientes, comparativa mensual, motivos de cancelación, ranking de agentes, análisis cuantitativo e informe PDF. Diseño corporativo en rojo con tarjetas KPI y gráficos interactivos.">
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/plotly.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
 <style>
 :root{--red:#E60000;--grey:#4A4D4E;--lg:#BEBEBE;--amber:#F2A600;--good:#008A17;--bg:#F4F4F4;--t:#25282B;--t2:#666}
 *{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Inter,Arial,sans-serif;background:var(--bg);color:var(--t)}
 .hdr{background:var(--red);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:14px}
 .logo{width:40px;height:40px;border-radius:50%;background:#fff;color:var(--red);font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center}
-.hdr h1{font-size:20px;margin:0}.hdr p{margin:0;opacity:.9;font-size:13px}
+.hdr h1{font-size:20px;margin:0}.hdr p{margin:0;opacity:.9;font-size:13px}.hdr .sp{flex:1}
+.hdr .who{font-size:13px;background:rgba(255,255,255,.18);padding:5px 10px;border-radius:14px}
+.hdr button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.7);cursor:pointer}
 .wrap{max-width:1500px;margin:auto;padding:14px 18px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:#fff;padding:12px;border-radius:10px;margin-bottom:12px}
 .bar label{font-size:11px;color:var(--t2);display:block;text-transform:uppercase}
 select,input,button{font:inherit;padding:6px 8px;border:1px solid #ccc;border-radius:6px;background:#fff}
-button.p{background:var(--red);color:#fff;border-color:var(--red);cursor:pointer}
+button{cursor:pointer}button.p{background:var(--red);color:#fff;border-color:var(--red)}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
-.tabs button{border:none;background:#fff;padding:8px 14px;cursor:pointer;border-radius:8px 8px 0 0}
+.tabs button{border:none;background:#fff;padding:8px 14px;border-radius:8px 8px 0 0}
 .tabs button.on{color:var(--red);font-weight:700;border-bottom:3px solid var(--red)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}
 .kpi{background:#fff;border-radius:10px;padding:12px 14px;border-left:5px solid var(--red);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .kpi.g{border-left-color:var(--grey)}.kpi .l{font-size:11px;color:var(--t2);text-transform:uppercase}
 .kpi .v{font-size:24px;font-weight:700}.kpi .v.s{font-size:15px}.kpi .x{font-size:12px;color:var(--t2)}
-.up{color:var(--red);font-weight:600}.dn{color:var(--good);font-weight:600}.upg{color:var(--good);font-weight:600}.dnb{color:var(--red);font-weight:600}
+.upg{color:var(--good);font-weight:600}.dnb{color:var(--red);font-weight:600}.up{color:var(--red);font-weight:600}
 .card{background:#fff;border-radius:10px;padding:10px;margin-bottom:12px}
-.two{display:grid;grid-template-columns:3fr 2fr;gap:12px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:12px}.half{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:900px){.two,.half{grid-template-columns:1fr}}
 table{border-collapse:collapse;width:100%;font-size:13px}th{background:var(--red);color:#fff;text-align:left;padding:6px 8px;cursor:pointer;position:sticky;top:0}
 td{padding:5px 8px;border-bottom:1px solid #eee}.tw{max-height:520px;overflow:auto}
 .ins{background:#fff;border-radius:8px;padding:9px 12px;margin-bottom:6px;border-left:4px solid var(--lg)}.ins.a{border-left-color:var(--red)}.ins.p{border-left-color:var(--good)}
 .note{color:var(--t2);font-size:13px}h3{margin:14px 0 6px}
+.empty{height:100%;min-height:220px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--t2);font-size:14px;padding:20px}
+.empty b{display:block;color:var(--t);margin-bottom:4px}
 #login{max-width:380px;margin:80px auto;background:#fff;padding:26px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.1)}
-#login input{width:100%;margin:6px 0 12px}#drop{border:2px dashed var(--red);border-radius:12px;padding:40px;text-align:center;background:#fff;margin:30px auto;max-width:700px}
-.hide{display:none}#status{font-size:13px;color:var(--t2);margin-top:8px}
+#login input{width:100%;margin:6px 0 12px}.box{border:2px dashed var(--red);border-radius:12px;padding:40px;text-align:center;background:#fff;margin:30px auto;max-width:720px}
+.hide{display:none!important}#status{font-size:13px;color:var(--t2);margin-top:8px}
+#toast{position:fixed;right:18px;bottom:18px;background:var(--grey);color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;max-width:420px;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:9}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#eee;color:var(--t)}
 </style>
 </head>
 <body>
-<div class="hdr"><div class="logo">V</div><div><h1>Control y Análisis de Cancelaciones · GR_VODAFONE</h1><p id="sub">Back Office · acceso restringido</p></div></div>
+<div class="hdr"><div class="logo">V</div><div><h1>Control y Análisis de Cancelaciones · GR_VODAFONE</h1><p id="sub">Acceso restringido</p></div><div class="sp"></div><span id="who" class="who hide"></span><button id="btnOut" class="hide" onclick="logout()">Salir</button></div>
 
 <div id="login">
   <h3 style="margin-top:0">🔒 Acceso</h3>
@@ -48,208 +55,381 @@ td{padding:5px 8px;border-bottom:1px solid #eee}.tw{max-height:520px;overflow:au
   <div id="lerr" class="up" style="margin-top:8px"></div>
 </div>
 
+<div id="wait" class="wrap hide"><div class="box"><h3>Cargando la información publicada…</h3><p class="note">Un momento, por favor.</p></div></div>
+
+<div id="empty" class="wrap hide"><div class="box"><h3>Todavía no hay información publicada</h3><p class="note">Back Office aún no ha cargado los Excel de seguimiento. Cuando lo haga, aquí verás el dashboard actualizado.</p><button onclick="start()">Volver a comprobar</button></div></div>
+
 <div id="loader" class="wrap hide">
-  <div id="drop">
+  <div class="box">
     <h3>Cargar los Excel de seguimiento</h3>
-    <p class="note">Selecciona los Excel (Vodafone, Cartera, Lowi). Se procesan <b>solo en tu navegador</b>: no se suben a ningún servidor.</p>
+    <p class="note">Selecciona los Excel (Vodafone, Cartera, Lowi). Se leen <b>en tu navegador</b> y solo se guarda un resumen agregado (mes, línea, agente, estado, motivo y conteos) para que Dirección lo vea sin cargar nada.</p>
     <input type="file" id="files" multiple accept=".xlsx,.xls,.xlsm">
     <div id="status"></div>
+    <p id="cancelLoad" class="hide"><button onclick="showApp()">Cancelar y volver al dashboard</button></p>
   </div>
 </div>
 
 <div id="app" class="wrap hide">
   <div class="bar">
+    <div><label>Contar por</label><select id="fUnidad"><option value="k">Clientes (CLIENTE / CL UNICOS)</option><option value="n">Líneas de producto</option></select></div>
     <div><label>Línea de negocio</label><select id="fLinea"></select></div>
     <div><label>Desde</label><select id="fDesde"></select></div>
     <div><label>Hasta</label><select id="fHasta"></select></div>
     <div><label>Agente</label><select id="fAgente"></select></div>
     <div><label>Motivo</label><select id="fMotivo"></select></div>
     <div><label>Estado de gestión</label><select id="fEstado"><option value="">Todos</option><option>CERRADA</option><option>CANCELADA</option><option>ABIERTA</option></select></div>
-    <div><label>Mín. gestiones agente</label><input id="fMin" type="number" value="30" style="width:80px"></div>
+    <div><label>Mín. gestiones agente</label><input id="fMin" type="number" value="30" min="1" style="width:80px"></div>
+    <button class="p" onclick="exportPdf()">📄 Informe PDF</button>
     <button onclick="exportXlsx()">⬇️ Exportar Excel</button>
-    <button onclick="resetData()">🔄 Cargar otros Excel</button>
+    <button id="btnLoad" onclick="openLoader()">🔄 Actualizar datos (Excel)</button>
   </div>
   <div class="tabs" id="tabs"></div>
   <div id="view"></div>
 </div>
+<div id="toast" class="hide"></div>
 
 <script>
-// ===================== Acceso =====================
-// Credenciales: hash SHA-256 de "usuario:contraseña". Para cambiarlas, genera el hash y reemplázalo aquí.
-const CRED_HASHES = ["19e50b28b33b796162291577bac262a231ae5099e7fac7f2d623ce3b1cdb2296"];
-async function sha256(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-async function doLogin(){const h=await sha256(document.getElementById("u").value.trim().toLowerCase()+":"+document.getElementById("pw").value);
- if(CRED_HASHES.includes(h)){sessionStorage.setItem("grv_ok","1");show("loader")}else{document.getElementById("lerr").textContent="Usuario o contraseña incorrectos"}}
-document.getElementById("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
-function show(id){for(const x of ["login","loader","app"])document.getElementById(x).classList.toggle("hide",x!==id)}
-if(sessionStorage.getItem("grv_ok"))show("loader");
+// ===================== Utilidades =====================
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const wait=ms=>new Promise(r=>setTimeout(()=>r(null),ms));
+let toastT;function toast(t,ms=4500){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add("hide"),ms)}
+async function cap(name){if(!window.claude||typeof window.claude.use!=="function")return null;try{return await Promise.race([window.claude.use(name),wait(10000)])}catch(e){console.warn(e);return null}}
 
-// ===================== Normalización =====================
+// ===================== Acceso y perfiles =====================
+// Hash SHA-256 de "usuario:contraseña" -> perfil. back = Back Office (carga Excel); jefe = Dirección (solo lectura).
+const CREDS={"19e50b28b33b796162291577bac262a231ae5099e7fac7f2d623ce3b1cdb2296":"back",
+             "bd69b9edaea6f7b977b298e30c4031aad104c9aab3acfc7502248ed8c3a34483":"jefe"};
+let ROLE=null;
+async function sha256(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function doLogin(){const h=await sha256($("u").value.trim().toLowerCase()+":"+$("pw").value);
+ const r=CREDS[h];if(r){sessionStorage.setItem("grv_role",r);ROLE=r;$("pw").value="";start()}else{$("lerr").textContent="Usuario o contraseña incorrectos"}}
+$("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
+function logout(){sessionStorage.removeItem("grv_role");location.reload()}
+const VIEWS=["login","wait","empty","loader","app"];
+function show(id){for(const x of VIEWS)$(x).classList.toggle("hide",x!==id)}
+function applyRole(){const back=ROLE==="back";$("who").textContent=back?"👤 Back Office":"👤 Dirección · solo lectura";$("who").classList.remove("hide");$("btnOut").classList.remove("hide");$("btnLoad").classList.toggle("hide",!back)}
+async function start(){applyRole();show("wait");const saved=await Store.load();
+ if(saved){useData(saved.rows,saved.quality);return}
+ if(ROLE==="back"){$("cancelLoad").classList.add("hide");show("loader")}else show("empty")}
+function openLoader(){if(ROLE!=="back")return;$("files").value="";$("status").textContent="";$("cancelLoad").classList.toggle("hide",!RAW.length);show("loader")}
+function showApp(){show("app");render()}
+
+// ===================== Almacenamiento (persistente entre recargas) =====================
+// En la página publicada en Claude: base de datos compartida (Dirección la lee). En otros sitios: este navegador (localStorage).
+const ESTS=["ABIERTA","CERRADA","CANCELADA"],CHUNK=1500;let STORE_SRC="";
+function encode(rows,quality){const D={lin:[],ag:[],mo:[]},I={lin:{},ag:{},mo:{}},ix=(k,v)=>{if(v==null)return -1;if(!(v in I[k])){I[k][v]=D[k].length;D[k].push(v)}return I[k][v]};
+ const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot)],k=t.join("|");let a=g.get(k);if(!a){a=[...t,0,0];g.set(k,a)}a[5]+=r.n;a[6]+=r.k}
+ const arr=[...g.values()],parts=[];for(let i=0;i<arr.length;i+=CHUNK)parts.push(JSON.stringify(arr.slice(i,i+CHUNK)));
+ return{meta:{v:2,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
+function decode(meta,parts){if(!meta||meta.v!==2||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
+ for(const p of parts)for(const a of JSON.parse(p)){if(!Array.isArray(a)||a.length<7)continue;const e=ESTS[a[3]];const per=+a[0];if(!e||!(per>200000&&per<300000))continue;
+  rows.push({p:per,lin:s(D.lin,a[1])||"SIN LINEA",ag:s(D.ag,a[2])||"SIN AGENTE",est:e,mot:s(D.mo,a[4]),n:Math.max(0,+a[5]||0),k:Math.max(0,+a[6]||0)})}
+ const q=meta.quality||{};return{rows,quality:{files:(q.files||[]).map(String),ignored:(q.ignored||[]).map(String),sheets:(q.sheets||[]).map(x=>(x||[]).map(String)),read:+q.read||0,used:+q.used||0,usedK:+q.usedK||0,carry:+q.carry||0,noCli:(q.noCli||[]).map(String),loaded:new Date(q.loaded||Date.now())}}}
+const Store={
+ async load(){const db=await cap("db");
+  if(db){try{const m=await db.doc("dataset/meta").get();if(m.exists){const meta=m.data(),parts=[];
+     for(let i=0;i<meta.chunks;i++){const s=await db.doc("dataset/c"+i).get();if(!s.exists||s.data().ver!==meta.ver)throw new Error("datos incompletos");parts.push(s.data().rows)}
+     STORE_SRC="nube";return decode(meta,parts)}}catch(e){console.warn("db",e)}}
+  try{const l=localStorage.getItem("grv_data");if(l){const o=JSON.parse(l);STORE_SRC="navegador";return decode(o.meta,o.parts)}}catch(e){console.warn("local",e)}
+  return null},
+ async save(rows,quality){const {meta,parts}=encode(rows,quality);let where=[];
+  try{localStorage.setItem("grv_data",JSON.stringify({meta,parts}));where.push("este navegador")}catch(e){console.warn(e)}
+  const db=await cap("db");
+  if(db){try{for(let i=0;i<parts.length;i++)await db.doc("dataset/c"+i).set({ver:meta.ver,rows:parts[i]});await db.doc("dataset/meta").set(meta);where.push("la nube (visible para Dirección)");STORE_SRC="nube"}
+   catch(e){console.warn("db save",e);toast("No se pudo publicar en la nube: "+(e&&e.message||e)+". Quedó guardado solo en este navegador.",8000)}}
+  return where}};
+
+// ===================== Normalización y lectura de Excel =====================
 const MES={ENE:1,FEB:2,MAR:3,ABR:4,MAY:5,JUN:6,JUL:7,AGO:8,SEP:9,SET:9,OCT:10,NOV:11,DIC:12};
 const MESN=["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const EQUIV={"KO TECNICO":"INCIDENCIA TECNICA","CONTROL FRAUDE":"DEPARTAMENTO DE FRAUDE","CANCELACION SCORING":"CANCELACION POR SCORING"};
 const DISPLAY={"CANCELACION POR EL CLIENTE":"Cancelación por el cliente","CANCELACION ADMINISTRATIVA":"Cancelación administrativa","CANCELACION POR SCORING":"Cancelación por scoring","INCIDENCIA TECNICA":"Incidencia técnica","DEPARTAMENTO DE FRAUDE":"Departamento de fraude","PERMANENCIA VIGENTE":"Permanencia vigente","CONTRAOFERTA":"Contraoferta","ID CHECK":"ID Check","SIN MOTIVO INFORMADO":"Sin motivo informado"};
-const pretty=m=>DISPLAY[m]||(m?m[0]+m.slice(1).toLowerCase():m);
+const pretty=m=>m==null?"—":DISPLAY[m]||(m[0]+m.slice(1).toLowerCase());
 function clean(v){if(v===null||v===undefined)return null;let t=String(v).trim();if(!t||["nan","none","#n/a","0"].includes(t.toLowerCase()))return null;
  t=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toUpperCase();return t||null}
 const cleanAgent=v=>{const t=clean(v);return t?t.replace(/,/g," ").replace(/\s+/g," ").trim():null};
 function monthFrom(v){const t=clean(v);if(!t)return null;for(const tok of t.match(/[A-Z]+/g)||[]){const m=MES[tok.slice(0,3)];if(m)return m}return null}
 const hcol=v=>v==null?"":String(v).replace(/\s+/g," ").trim();
 const SCHEMAS=[
- {name:"VODAFONE",req:["MUESTRA BO","ESTADO OT","AGENTE DE VENTA","Id. Orden"],m:{mes:"MUESTRA BO",camp:"CAMPAÑA",ag:"AGENTE DE VENTA",coord:"COORDINADOR VENTA",est:"ESTADO OT",mot:"MOTIVO CANCELACION",sub:"SUBMOTIVO CANCELACION",fv:"FECHA VENTA",tl:"TIPO DE LINEA",rec:"ESTADO RECUPERO"},key:["Id. Orden","LINEA A PORTAR","PRODUCTO","TIPO DE LINEA"]},
- {name:"LOWI",req:["MES","ESTADO","ASESOR","ID SUSCRIPCION"],m:{mes:"MES",camp:"PIL/LOW",ag:"ASESOR",coord:"COORDINACION",est:"ESTADO",mot:"MOTIVO",sub:"SUB MOTIVO",fv:"FECHA",tl:"PRODUCTO",rec:"RECUPERADO"},key:["ID COMPRA","ID SUSCRIPCION","NUMERO SIM","PRODUCTO"]}];
+ {name:"VODAFONE",req:["MUESTRA BO","ESTADO OT","AGENTE DE VENTA","Id. Orden"],cli:"CLIENTE",m:{mes:"MUESTRA BO",camp:"CAMPAÑA",ag:"AGENTE DE VENTA",est:"ESTADO OT",mot:"MOTIVO CANCELACION",fv:"FECHA VENTA"},key:["Id. Orden","LINEA A PORTAR","PRODUCTO","TIPO DE LINEA"]},
+ {name:"LOWI",req:["MES","ESTADO","ASESOR","ID SUSCRIPCION"],cli:"CL UNICOS",m:{mes:"MES",camp:"PIL/LOW",ag:"ASESOR",est:"ESTADO",mot:"MOTIVO",fv:"FECHA"},key:["ID COMPRA","ID SUSCRIPCION","NUMERO SIM","PRODUCTO"]}];
 function fileDate(n){const m=[...n.matchAll(/(\d{2})(\d{2})(20\d{2})/g)];if(!m.length)return 0;const x=m[m.length-1];return +x[3]*10000+ +x[2]*100+ +x[1]}
 const family=n=>n.replace(/\.[^.]+$/,"").replace(/(\d{2})(\d{2})(20\d{2})/g,"").replace(/[\s_\-]+/g," ").trim().toUpperCase();
 
 let RAW=[],QUALITY={};
 async function readFiles(fl){
- const st=document.getElementById("status");let files=[...fl];
+ const st=$("status");let files=[...fl];
  const best={};for(const f of files){const k=family(f.name);if(!best[k]||fileDate(f.name)>fileDate(best[k].name)||(fileDate(f.name)===fileDate(best[k].name)&&f.lastModified>best[k].lastModified))best[k]=f}
  const ignored=files.filter(f=>!Object.values(best).includes(f)).map(f=>f.name);files=Object.values(best);
- let rows=[],sheetsInfo=[];
+ let rows=[],sheetsInfo=[],noCli=[];
  for(const f of files){
-  st.textContent=`Leyendo ${f.name}…`;await new Promise(r=>setTimeout(r,30));
+  st.textContent=`Leyendo ${f.name}…`;await wait(30);
   const wb=XLSX.read(await f.arrayBuffer(),{type:"array",cellDates:true,dense:true});
   wb.SheetNames.forEach((sn,pos)=>{
    const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null,blankrows:false});
    let sch=null,hi=-1;
    for(let i=0;i<Math.min(10,aoa.length)&&!sch;i++){const h=aoa[i].map(hcol);for(const s of SCHEMAS)if(s.req.every(r=>h.includes(r))){sch=s;hi=i;break}}
-   if(!sch){sheetsInfo.push([f.name,sn,"Ignorada",aoa.length]);return}
+   if(!sch){sheetsInfo.push([f.name,sn,"Ignorada","",aoa.length]);return}
    const hdr=aoa[hi].map(hcol);const idx={};hdr.forEach((h,i)=>{if(!(h in idx))idx[h]=i});
-   const g=(r,c)=>idx[c]===undefined?null:r[idx[c]];
+   const g=(r,c)=>idx[c]===undefined?null:r[idx[c]];const hasCli=idx[sch.cli]!==undefined;if(!hasCli)noCli.push(f.name+" / "+sn);
    const mo=monthFrom(sn),yr=(sn.match(/20\d{2}/)||[0])[0];const order=mo?(+yr||2026)*100+mo:100000+pos;
-   let n=0;
+   let n=0,k=0;
    for(let i=hi+1;i<aoa.length;i++){const r=aoa[i];if(!r||sch.req.every(c=>g(r,c)==null))continue;
-    const est=clean(g(r,sch.m.est));if(!["ABIERTA","CERRADA","CANCELADA"].includes(est))continue;
+    const est=clean(g(r,sch.m.est));if(!ESTS.includes(est))continue;
     const m=monthFrom(g(r,sch.m.mes));if(!m)continue;
     let fv=g(r,sch.m.fv);fv=fv instanceof Date?fv:null;let y=fv?fv.getFullYear():(+yr||2026);
     if(fv&&m===1&&fv.getMonth()===11)y++;if(fv&&m===12&&fv.getMonth()===0)y--;
-    const camp=clean(g(r,sch.m.camp));
+    const camp=clean(g(r,sch.m.camp));const cli=parseFloat(String(g(r,sch.cli)??"").replace(",","."))>0?1:0;
     let mot=est==="CANCELADA"?(clean(g(r,sch.m.mot))||"SIN MOTIVO INFORMADO"):null;if(mot&&EQUIV[mot])mot=EQUIV[mot];
     rows.push({p:y*100+m,lin:sch.name==="LOWI"?"LOWI":((camp||"").includes("CARTERA")?"VODAFONE CARTERA":"VODAFONE PARTICULARES"),
-     camp,ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",coord:clean(g(r,sch.m.coord)),est,mot,sub:clean(g(r,sch.m.sub)),tl:clean(g(r,sch.m.tl)),
-     rec:clean(g(r,sch.m.rec)),fv,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++}
-   sheetsInfo.push([f.name,sn,sch.name,n]);
+     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
+   sheetsInfo.push([f.name,sn,sch.name,hasCli?"sí":"NO",n,k]);
   });
  }
  // Deduplicación: ocurrencia dentro de la hoja + mismo mes → conservar hoja más reciente
  const occ={};for(const r of rows){const k=r.src+"|"+r.key+"|"+r.p;occ[k]=(occ[k]||0)+1;r.occ=occ[k]}
  rows.sort((a,b)=>a.order-b.order);const keep=new Map();for(const r of rows)keep.set(r.key+"|"+r.p+"|"+r.occ,r);
  const out=[...keep.values()];
- QUALITY={files:files.map(f=>f.name),ignored,sheets:sheetsInfo,read:rows.length,used:out.length,carry:rows.length-out.length,loaded:new Date()};
+ QUALITY={files:files.map(f=>f.name),ignored,sheets:sheetsInfo,read:rows.length,used:out.length,usedK:out.reduce((s,r)=>s+r.k,0),carry:rows.length-out.length,noCli,loaded:new Date().toISOString()};
  return out;
 }
-document.getElementById("files").addEventListener("change",async e=>{
- const st=document.getElementById("status");try{RAW=await readFiles(e.target.files);
-  if(!RAW.length){st.textContent="No se encontraron hojas de detalle reconocibles (BASE <MES> / BITACORA LOWI).";return}
-  initFilters();show("app");render()}catch(err){st.textContent="Error leyendo los Excel: "+err.message;console.error(err)}});
-function resetData(){RAW=[];document.getElementById("files").value="";document.getElementById("status").textContent="";show("loader")}
+$("files").addEventListener("change",async e=>{
+ const st=$("status");try{const rows=await readFiles(e.target.files);
+  if(!rows.length){st.textContent="No se encontraron hojas de detalle reconocibles (BASE <MES> / BITACORA LOWI).";return}
+  st.textContent="Guardando para que la información quede disponible al recargar…";
+  const where=await Store.save(rows,QUALITY);const enc=encode(rows,QUALITY),dec=decode(enc.meta,enc.parts);
+  useData(dec.rows,dec.quality);toast(where.length?"✅ Datos guardados en "+where.join(" y ")+".":"⚠️ No se pudieron guardar los datos: tendrás que volver a cargarlos al recargar.",7000)
+ }catch(err){st.textContent="Error leyendo los Excel: "+err.message;console.error(err)}});
 
 // ===================== Filtros y cálculos =====================
 const pl=p=>MESN[p%100]+" "+Math.floor(p/100), ps=p=>MESN[p%100].slice(0,3)+"-"+String(Math.floor(p/100)).slice(2);
-const fi=n=>Math.round(n).toLocaleString("es-ES"),fp=n=>n==null||isNaN(n)?"n/d":n.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
-const fs=n=>n==null||isNaN(n)?"n/d":(n>0?"+":"")+n.toLocaleString("es-ES",{maximumFractionDigits:1});
-function opts(id,vals,all,fmt){document.getElementById(id).innerHTML=(all?`<option value="">${all}</option>`:"")+vals.map(v=>`<option value="${v}">${fmt?fmt(v):v}</option>`).join("")}
-function initFilters(){
- const per=[...new Set(RAW.map(r=>r.p))].sort();opts("fDesde",per,null,pl);opts("fHasta",per,null,pl);
- document.getElementById("fDesde").value=per[0];document.getElementById("fHasta").value=per[per.length-1];
- opts("fLinea",[...new Set(RAW.map(r=>r.lin))].sort(),"Todas");opts("fAgente",[...new Set(RAW.map(r=>r.ag))].sort(),"Todos");
- const mc={};RAW.forEach(r=>{if(r.mot)mc[r.mot]=(mc[r.mot]||0)+1});MOTORD=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);opts("fMotivo",MOTORD,"Todos",pretty);
- for(const id of ["fLinea","fDesde","fHasta","fAgente","fMotivo","fEstado","fMin"])document.getElementById(id).onchange=render;
- document.getElementById("sub").textContent=`Back Office · ${fi(QUALITY.used)} líneas · ${QUALITY.files.length} archivos · cargado ${QUALITY.loaded.toLocaleString("es-ES")}`;
-}
+const fi=n=>n==null||isNaN(n)?"n/d":(n<0?"-":"")+String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g,"."),fp=n=>n==null||isNaN(n)?"n/d":n.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+const fs=n=>n==null||isNaN(n)?"n/d":(n>0?"+":"")+(Number.isInteger(n)?fi(n):n.toLocaleString("es-ES",{maximumFractionDigits:1,useGrouping:"always"}));
+const UN=()=>$("fUnidad").value==="k"?"clientes":"líneas";
+function opts(id,vals,all,fmt){$(id).innerHTML=(all?`<option value="">${all}</option>`:"")+vals.map(v=>`<option value="${esc(v)}">${esc(fmt?fmt(v):v)}</option>`).join("")}
 let MOTORD=[];const COLORS=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
 const mcol=m=>{const i=MOTORD.indexOf(m);return i>=0&&i<8?COLORS[i]:"#9C9C9C"};
-function filt(){const v=id=>document.getElementById(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo");
- return RAW.filter(r=>r.p>=d&&r.p<=h&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado")))
-  .map(r=>({...r,c:r.est==="CANCELADA"&&(!mot||r.mot===mot)?1:0}))}
-const rateOK=()=>!document.getElementById("fEstado").value;
-function tot(d){let g=d.length,r=0,c=0,a=0;for(const x of d){if(x.est==="CERRADA")r++;if(x.c)c++;if(x.est==="ABIERTA")a++}return{g,r,c,a,t:g?c/g*100:NaN,tf:r+c?c/(r+c)*100:NaN}}
+const LCOL={"VODAFONE PARTICULARES":"#E60000","VODAFONE CARTERA":"#4A4D4E","LOWI":"#F2A600"};
+function useData(rows,quality){RAW=rows;QUALITY=quality;
+ const per=[...new Set(RAW.map(r=>r.p))].sort();opts("fDesde",per,null,pl);opts("fHasta",per,null,pl);
+ $("fDesde").value=per[0];$("fHasta").value=per[per.length-1];
+ opts("fLinea",[...new Set(RAW.map(r=>r.lin))].sort(),"Todas");opts("fAgente",[...new Set(RAW.map(r=>r.ag))].sort(),"Todos");
+ const mc={};RAW.forEach(r=>{if(r.mot)mc[r.mot]=(mc[r.mot]||0)+r.n});MOTORD=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);opts("fMotivo",MOTORD,"Todos",pretty);
+ for(const id of ["fUnidad","fLinea","fDesde","fHasta","fAgente","fMotivo","fEstado","fMin"])$(id).onchange=render;
+ const Q=QUALITY;$("sub").textContent=`${fi(Q.usedK)} clientes · ${fi(Q.used)} líneas · ${Q.files.length} archivos · datos del ${Q.loaded.toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}${STORE_SRC?" · guardado en "+STORE_SRC:""}`;
+ CMP=null;show("app");render()}
+// filt(true) ignora el rango Desde/Hasta (para la comparativa mensual)
+function filt(allPeriods){const v=id=>$(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo"),U=v("fUnidad");
+ return RAW.filter(r=>(allPeriods||(r.p>=d&&r.p<=h))&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado"))&&r[U]>0)
+  .map(r=>({...r,w:r[U],c:r.est==="CANCELADA"&&(!mot||r.mot===mot)?r[U]:0}))}
+const rateOK=()=>!$("fEstado").value;
+function tot(d){let g=0,r=0,c=0,a=0;for(const x of d){g+=x.w;if(x.est==="CERRADA")r+=x.w;c+=x.c;if(x.est==="ABIERTA")a+=x.w}return{g,r,c,a,t:g?c/g*100:NaN,tf:r+c?c/(r+c)*100:NaN}}
 function monthly(d){const by={};for(const x of d)(by[x.p]=by[x.p]||[]).push(x);
  const ks=Object.keys(by).map(Number).sort();let prev=null;return ks.map(p=>{const t=tot(by[p]);const o={p,...t,vc:prev&&prev.c?(t.c-prev.c)/prev.c*100:NaN,vr:prev&&prev.r?(t.r-prev.r)/prev.r*100:NaN,vt:prev?t.t-prev.t:NaN,dr:prev?t.r-prev.r:NaN};prev=t;return o})}
-function agents(d,min){const by={};for(const x of d){const a=by[x.ag]=by[x.ag]||{ag:x.ag,g:0,r:0,c:0,byP:{}};a.g++;if(x.est==="CERRADA")a.r++;if(x.c){a.c++;a.byP[x.p]=(a.byP[x.p]||0)+1}}
+function agents(d,min){const by={};for(const x of d){const a=by[x.ag]=by[x.ag]||{ag:x.ag,g:0,r:0,c:0,byP:{},gP:{}};a.g+=x.w;a.gP[x.p]=(a.gP[x.p]||0)+x.w;if(x.est==="CERRADA")a.r+=x.w;if(x.c){a.c+=x.c;a.byP[x.p]=(a.byP[x.p]||0)+x.c}}
  const T=tot(d),per=[...new Set(d.map(x=>x.p))].sort(),L=per[per.length-1],P=per[per.length-2];const p=T.t/100;
  return Object.values(by).map(a=>({...a,t:a.c/a.g*100,dif:a.c/a.g*100-T.t,ok:a.g>=min,vm:P?(a.byP[L]||0)-(a.byP[P]||0):NaN,z:(a.c-a.g*p)/Math.sqrt(a.g*p*(1-p))}))}
-function motives(d){const c={};let n=0;for(const x of d)if(x.c){c[x.mot]=(c[x.mot]||0)+1;n++}return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m,v,pct:v/n*100}))}
+function motives(d){const c={};let n=0;for(const x of d)if(x.c){c[x.mot]=(c[x.mot]||0)+x.c;n+=x.c}return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([m,v])=>({m,v,pct:v/n*100}))}
+function byKey(d,f){const o={};for(const x of d)(o[f(x)]=o[f(x)]||[]).push(x);return o}
 
 // ===================== Render =====================
-const TABS=[["res","📌 Resumen ejecutivo"],["mot","❌ Motivos (3 meses)"],["ins","🛠️ Instalaciones"],["can","📉 Cancelaciones"],["age","🏅 Ranking agentes"],["cua","🔬 Análisis cuantitativo"],["cal","✅ Calidad de datos"]];
-let TAB="res";document.getElementById("tabs").innerHTML=TABS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join("");
+const TABS=[["res","📌 Resumen ejecutivo"],["cmp","📅 Comparativa mensual"],["mot","❌ Motivos (3 meses)"],["ins","🛠️ Instalaciones"],["can","📉 Cancelaciones"],["age","🏅 Ranking agentes"],["cua","🔬 Análisis cuantitativo"],["cal","✅ Calidad de datos"]];
+let TAB="res",CMP=null;$("tabs").innerHTML=TABS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join("");
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{TAB=b.dataset.k;render()});
 const kpi=(l,v,x="",g=false,s=false)=>`<div class="kpi ${g?"g":""}"><div class="l">${l}</div><div class="v ${s?"s":""}">${v}</div><div class="x">${x}</div></div>`;
-const delta=(v,goodUp,u="%")=>isNaN(v)?"":`<span class="${(v>0)===goodUp?"upg":"dnb"}">${v>0?"▲":"▼"} ${fs(v)}${u}</span>`;
-const LAY={paper_bgcolor:"#fff",plot_bgcolor:"#fff",font:{family:"Segoe UI,Arial",size:12,color:"#25282B"},margin:{l:45,r:15,t:60,b:40},legend:{orientation:"h",y:1.12,x:0},separators:",.",yaxis:{gridcolor:"#eee"},xaxis:{}};
-const plot=(id,data,lay)=>Plotly.newPlot(id,data,{...LAY,...lay},{displaylogo:false,responsive:true});
-function table(cols,rows,id){return `<div class="tw"><table id="${id||""}"><tr>${cols.map((c,i)=>`<th onclick="sortT(this,${i})">${c}</th>`).join("")}</tr>${rows.map(r=>"<tr>"+r.map(v=>`<td>${v}</td>`).join("")+"</tr>").join("")}</table></div>`}
+const delta=(v,goodUp,u="%")=>isNaN(v)||v==null?"":`<span class="${(v>0)===goodUp?"upg":"dnb"}">${v>0?"▲":"▼"} ${fs(v)}${u}</span>`;
+const LAY={paper_bgcolor:"#fff",plot_bgcolor:"#fff",font:{family:"Segoe UI,Arial",size:12,color:"#25282B"},margin:{l:50,r:15,t:70,b:40},legend:{orientation:"h",y:1.1,x:0},separators:",.",yaxis:{gridcolor:"#eee",rangemode:"tozero"},xaxis:{type:"category"}};
+function hasData(data){return data.some(t=>(t.values||t.y||t.x||[]).some((v,i)=>{const val=t.orientation==="h"?t.x[i]:(t.values||t.y||[])[i];return val!=null&&!Number.isNaN(+val)&&+val!==0}))}
+function plot(id,data,lay,emptyMsg){const el=$(id);if(!el)return;const title=(lay&&lay.title)||"";
+ if(!data.length||!hasData(data)){el.innerHTML=`<div class="empty"><div><b>${esc(title)}</b>${esc(emptyMsg||"No hay datos para este gráfico con los filtros seleccionados.")}</div></div>`;return}
+ const L={...LAY,...lay,yaxis:{...LAY.yaxis,...(lay.yaxis||{})},xaxis:{...LAY.xaxis,...(lay.xaxis||{})}};if(typeof L.title==="string")L.title={text:L.title,x:0.01,y:0.97};
+ Plotly.newPlot(id,data,L,{displaylogo:false,responsive:true})}
+function table(cols,rows,id){return `<div class="tw"><table id="${id||""}"><tr>${cols.map((c,i)=>`<th onclick="sortT(this,${i})">${esc(c)}</th>`).join("")}</tr>${rows.map(r=>"<tr>"+r.map(v=>`<td>${esc(v)}</td>`).join("")+"</tr>").join("")}</table></div>`}
 function sortT(th,i){const t=th.closest("table"),rs=[...t.rows].slice(1),asc=th.dataset.a!=="1";th.dataset.a=asc?"1":"0";
- const num=s=>{const x=parseFloat(String(s).replace(/[^\d,\-+]/g,"").replace(",","."));return isNaN(x)?null:x};
+ const num=s=>{const x=parseFloat(String(s).replace(/\./g,"").replace(/[^\d,\-+]/g,"").replace(",","."));return isNaN(x)?null:x};
  rs.sort((a,b)=>{const x=a.cells[i].innerText,y=b.cells[i].innerText,nx=num(x),ny=num(y);const r=nx!==null&&ny!==null?nx-ny:x.localeCompare(y);return asc?r:-r}).forEach(r=>t.appendChild(r))}
-const ins=l=>l.map(([lv,t])=>`<div class="ins ${lv==="alerta"?"a":lv==="positivo"?"p":""}">${lv==="alerta"?"⚠️":lv==="positivo"?"✅":"ℹ️"} ${t}</div>`).join("");
+const ins=l=>l.map(([lv,t])=>`<div class="ins ${lv==="alerta"?"a":lv==="positivo"?"p":""}">${lv==="alerta"?"⚠️":lv==="positivo"?"✅":"ℹ️"} ${esc(t)}</div>`).join("");
+const trend=v=>isNaN(v)?"—":v>0?"▲ Sube":v<0?"▼ Baja":"■ Igual";
 
-function conclusions(d,min){const out=[],T=tot(d),m=monthly(d);if(!T.g)return[["info","Sin datos."]];
- if(rateOK())out.push(["info",`La operación gestionó ${fi(T.g)} líneas con ${fi(T.c)} cancelaciones: tasa global de ${fp(T.t)} (${fp(T.tf)} sobre finalizadas).`]);
+function conclusions(d,min){const out=[],T=tot(d),m=monthly(d),u=UN();if(!T.g)return[["info","Sin datos."]];
+ if(rateOK())out.push(["info",`La operación gestionó ${fi(T.g)} ${u} con ${fi(T.c)} cancelaciones: tasa global de ${fp(T.t)} (${fp(T.tf)} sobre finalizadas).`]);
  if(m.length>1){const a=m[m.length-1],b=m[m.length-2];out.push([a.c>b.c?"alerta":"positivo",`El volumen de cancelaciones ${a.c>b.c?"aumentó":"disminuyó"} en ${pl(a.p)} respecto a ${pl(b.p)} (${fi(b.c)} → ${fi(a.c)}; ${fs(a.vc)}%).`]);
-  if(rateOK())out.push([a.vt>0?"alerta":"positivo",`La tasa de cancelación pasó de ${fp(b.t)} a ${fp(a.t)} (${fs(a.vt)} p.p.).`]);
-  const now=new Date();if(a.p===now.getFullYear()*100+now.getMonth()+1)out.push(["info",`${pl(a.p)} es el mes en curso: cifras parciales.`])}
+  if(rateOK())out.push([a.vt>0?"alerta":"positivo",`La tasa de cancelación pasó de ${fp(b.t)} en ${pl(b.p)} a ${fp(a.t)} en ${pl(a.p)} (${fs(a.vt)} p.p.).`]);
+  const now=new Date();if(a.p===now.getFullYear()*100+now.getMonth()+1)out.push(["info",`${pl(a.p)} es el mes en curso: cifras parciales.`]);
+  if(rateOK()&&m.length>=4){const pr=m.slice(-4,-1),avg=pr.reduce((s,x)=>s+x.t,0)/pr.length,dd=a.t-avg;out.push([dd>2?"alerta":dd<-2?"positivo":"info",`Frente a la media de los 3 meses anteriores (${fp(avg)}), la tasa de ${pl(a.p)} está ${dd>=0?"por encima":"por debajo"} en ${fs(Math.abs(dd))} p.p.`])}
+  const hi=[...m].filter(x=>!isNaN(x.t)).sort((x,y)=>y.t-x.t)[0];if(rateOK()&&hi)out.push(["info",`El mes con mayor tasa de cancelación del periodo es ${pl(hi.p)} (${fp(hi.t)}).`])}
+ if(!$("fLinea").value&&rateOK()){const L=Object.entries(byKey(d,x=>x.lin)).map(([l,x])=>({l,...tot(x)})).filter(x=>x.g>=min).sort((a,b)=>b.t-a.t);if(L.length>1)out.push(["alerta",`Por línea de negocio, ${pretty(L[0].l)} tiene la tasa más alta (${fp(L[0].t)}) y ${pretty(L[L.length-1].l)} la más baja (${fp(L[L.length-1].t)}).`])}
  const mo=motives(d);if(mo.length){out.push(["alerta",`El motivo «${pretty(mo[0].m)}» representa el mayor porcentaje de cancelaciones: ${fp(mo[0].pct)} (${fi(mo[0].v)}).`]);
   let acc=0,k=0;for(const x of mo){acc+=x.pct;k++;if(acc>=80)break}out.push(["info",`${k} de ${mo.length} motivos explican el 80% de las cancelaciones.`])}
  const per=[...new Set(d.map(x=>x.p))].sort().slice(-3);const l3=d.filter(x=>per.includes(x.p));
  if(per.length>=2){const f=motives(l3.filter(x=>x.p===per[0])),l=motives(l3.filter(x=>x.p===per[per.length-1]));const ch=MOTORD.map(mm=>({mm,d:((l.find(x=>x.m===mm)||{}).pct||0)-((f.find(x=>x.m===mm)||{}).pct||0)})).sort((a,b)=>b.d-a.d);
-  if(ch[0]&&ch[0].d>1)out.push(["alerta",`«${pretty(ch[0].mm)}» es el motivo que más gana peso en los últimos meses (${fs(ch[0].d)} p.p.).`]);
+  if(ch[0]&&ch[0].d>1)out.push(["alerta",`«${pretty(ch[0].mm)}» es el motivo que más gana peso entre ${pl(per[0])} y ${pl(per[per.length-1])} (${fs(ch[0].d)} p.p.).`]);
   const lo=ch[ch.length-1];if(lo&&lo.d<-1)out.push(["positivo",`«${pretty(lo.mm)}» es el motivo que más reduce su peso (${fs(lo.d)} p.p.).`])}
- if(rateOK()){const ag=agents(d,min).filter(a=>a.ok).sort((a,b)=>b.t-a.t);if(ag.length){out.push(["alerta",`El agente ${ag[0].ag} presenta la tasa más alta entre agentes con muestra suficiente: ${fp(ag[0].t)} (${fs(ag[0].dif)} p.p. sobre la media; ${ag[0].c} de ${ag[0].g}).`]);
-  const n=ag.filter(a=>a.z>2).length;if(n)out.push(["alerta",`${n} agente(s) tienen una tasa significativamente superior a la media (> 2σ).`])}}
+ if(rateOK()){const ag=agents(d,min).filter(a=>a.ok).sort((a,b)=>b.t-a.t);if(ag.length){out.push(["alerta",`El agente ${ag[0].ag} presenta la tasa más alta entre agentes con muestra suficiente: ${fp(ag[0].t)} (${fs(ag[0].dif)} p.p. sobre la media; ${fi(ag[0].c)} de ${fi(ag[0].g)}).`]);
+  const n=ag.filter(a=>a.z>2).length;if(n)out.push(["alerta",`${n} agente(s) tienen una tasa significativamente superior a la media (más de 2 desviaciones).`])}
+  else out.push(["info",`Ningún agente alcanza el mínimo de ${min} ${u} gestionados: baja el mínimo para evaluar tasas por agente.`])}
+ const ab=d.filter(x=>x.est==="ABIERTA"&&per.length&&x.p<per[per.length-1]).reduce((s,x)=>s+x.w,0);if(ab)out.push(["alerta",`Quedan ${fi(ab)} ${u} pendientes (ABIERTA) de meses anteriores al último: revisar backlog.`]);
  return out}
 
+// Comparativa entre dos meses (mismos filtros salvo el rango de fechas)
+function compare(d,A,B,min){const dA=d.filter(x=>x.p===A),dB=d.filter(x=>x.p===B),tA=tot(dA),tB=tot(dB);
+ const lines=[...new Set(d.map(x=>x.lin))].sort().map(l=>({l,a:tot(dA.filter(x=>x.lin===l)),b:tot(dB.filter(x=>x.lin===l))}));
+ const mA=motives(dA),mB=motives(dB),mots=[...new Set([...mA,...mB].map(x=>x.m))].map(m=>({m,a:mA.find(x=>x.m===m)||{v:0,pct:0},b:mB.find(x=>x.m===m)||{v:0,pct:0}})).sort((x,y)=>y.b.v-x.b.v);
+ const gA=agents(dA,min),gB=agents(dB,min),names=[...new Set([...gA,...gB].map(x=>x.ag))];
+ const ags=names.map(n=>{const a=gA.find(x=>x.ag===n)||{g:0,c:0,t:NaN},b=gB.find(x=>x.ag===n)||{g:0,c:0,t:NaN};return{ag:n,a,b,dc:b.c-a.c,dt:b.t-a.t,ok:a.g>=min&&b.g>=min}});
+ const con=[];if(tA.g&&tB.g){con.push([tB.c>tA.c?"alerta":"positivo",`Las cancelaciones ${tB.c>tA.c?"suben":"bajan"} de ${fi(tA.c)} en ${pl(A)} a ${fi(tB.c)} en ${pl(B)} (${fs(tB.c-tA.c)}).`]);
+  if(rateOK())con.push([tB.t>tA.t?"alerta":"positivo",`La tasa de cancelación pasa de ${fp(tA.t)} a ${fp(tB.t)} (${fs(tB.t-tA.t)} p.p.).`]);
+  con.push([tB.r>=tA.r?"positivo":"alerta",`Las instalaciones realizadas pasan de ${fi(tA.r)} a ${fi(tB.r)} (${fs(tB.r-tA.r)}).`]);
+  const lm=[...lines].filter(x=>x.a.g&&x.b.g).sort((x,y)=>(y.b.t-y.a.t)-(x.b.t-x.a.t))[0];if(lm&&rateOK())con.push([lm.b.t>lm.a.t?"alerta":"positivo",`La línea con mayor variación de tasa es ${pretty(lm.l)}: ${fp(lm.a.t)} → ${fp(lm.b.t)}.`]);
+  const mm=[...mots].sort((x,y)=>(y.b.pct-y.a.pct)-(x.b.pct-x.a.pct))[0];if(mm&&mm.b.pct-mm.a.pct>1)con.push(["alerta",`El motivo que más gana peso es «${pretty(mm.m)}» (${fp(mm.a.pct)} → ${fp(mm.b.pct)}).`]);
+  const worst=ags.filter(x=>x.ok).sort((x,y)=>y.dt-x.dt)[0];if(worst&&worst.dt>0&&rateOK())con.push(["alerta",`El agente que más empeora (con muestra suficiente en ambos meses) es ${worst.ag}: ${fp(worst.a.t)} → ${fp(worst.b.t)}.`]);
+  const best=ags.filter(x=>x.ok).sort((x,y)=>x.dt-y.dt)[0];if(best&&best.dt<0&&rateOK())con.push(["positivo",`El agente que más mejora es ${best.ag}: ${fp(best.a.t)} → ${fp(best.b.t)}.`])}
+ return{tA,tB,lines,mots,ags,con}}
+
 function render(){
+ if(!RAW.length)return;
  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.k===TAB));
- const d=filt(),min=+document.getElementById("fMin").value||30,V=document.getElementById("view"),T=tot(d),m=monthly(d),L=m[m.length-1]||{};
+ const d=filt(),min=+$("fMin").value||30,V=$("view"),T=tot(d),m=monthly(d),L=m[m.length-1]||{},u=UN();
  const warn=rateOK()?"":`<div class="ins a">⚠️ Con el filtro de estado los porcentajes de cancelación no son calculables (se excluye parte de la población).</div>`;
- if(!d.length){V.innerHTML="<div class='card'>Sin datos con los filtros seleccionados.</div>";return}
- const x=m.map(r=>ps(r.p));
+ const unitNote=`<span class="pill">Conteo por ${u}${u==="clientes"?" (Vodafone: columna CLIENTE = 1 · Lowi: CL UNICOS = 1)":""}</span>`;
+ if(!d.length&&TAB!=="cal"&&TAB!=="cmp"){V.innerHTML="<div class='card'>Sin datos con los filtros seleccionados.</div>";return}
+ const x=m.map(r=>ps(r.p)),one=m.length<2?"Se necesita más de un mes en el rango para comparar.":null,noRate="No calculable con el filtro de estado.";
  if(TAB==="res"){const mo=motives(d),ag=agents(d,min),topC=[...ag].sort((a,b)=>b.c-a.c)[0],topR=ag.filter(a=>a.ok).sort((a,b)=>b.t-a.t)[0];
-  V.innerHTML=warn+`<div class="grid">${kpi("Instalaciones gestionadas",fi(T.g),"Pendientes: "+fi(T.a),true)}${kpi("Instalaciones realizadas",fi(T.r),`${pl(L.p)}: ${fi(L.r)} ${delta(L.vr,true)}`,true)}${kpi("Cancelaciones",fi(T.c),`${pl(L.p)}: ${fi(L.c)} ${delta(L.vc,false)}`)}${kpi("% cancelación global",rateOK()?fp(T.t):"No calculable",`S/ finalizadas: ${fp(T.tf)} · últ. mes ${delta(L.vt,false," p.p.")}`)}</div>
-  <div class="grid">${kpi("Principal motivo",mo[0]?pretty(mo[0].m):"—",mo[0]?`${fi(mo[0].v)} · ${fp(mo[0].pct)}`:"",false,true)}${kpi("Agente con más cancelaciones",topC?topC.ag:"—",topC?`${topC.c} de ${topC.g} (${fp(topC.t)})`:"",false,true)}${kpi("Agente con mayor % cancelación",topR&&rateOK()?topR.ag:"—",topR?`${fp(topR.t)} (${topR.c}/${topR.g}) · mín. ${min}`:"",false,true)}</div>
-  <div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><h3>Conclusiones ejecutivas</h3>${ins(conclusions(d,min))}`;
-  plot("c1",[{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Evolución mensual",barmode:"group",height:380});
-  plot("c2",[{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}],{title:"% cancelación mensual (s/ gestionadas)",height:380,showlegend:false,yaxis:{ticksuffix:"%",rangemode:"tozero",gridcolor:"#eee"}})}
+  const lin=Object.entries(byKey(d,r=>r.lin)).map(([l,v])=>({l,...tot(v)})).sort((a,b)=>b.g-a.g);
+  V.innerHTML=warn+`<p class="note">${unitNote}</p><div class="grid">${kpi("Gestionadas ("+u+")",fi(T.g),"Pendientes: "+fi(T.a),true)}${kpi("Instalaciones realizadas",fi(T.r),`${pl(L.p)}: ${fi(L.r)} ${delta(L.vr,true)}`,true)}${kpi("Cancelaciones",fi(T.c),`${pl(L.p)}: ${fi(L.c)} ${delta(L.vc,false)}`)}${kpi("% cancelación global",rateOK()?fp(T.t):"No calculable",`S/ finalizadas: ${fp(T.tf)} · últ. mes ${delta(L.vt,false," p.p.")}`)}</div>
+  <div class="grid">${kpi("Principal motivo",mo[0]?esc(pretty(mo[0].m)):"—",mo[0]?`${fi(mo[0].v)} · ${fp(mo[0].pct)}`:"",false,true)}${kpi("Agente con más cancelaciones",topC?esc(topC.ag):"—",topC?`${fi(topC.c)} de ${fi(topC.g)} (${fp(topC.t)})`:"",false,true)}${kpi("Agente con mayor % cancelación",topR&&rateOK()?esc(topR.ag):"—",topR?`${fp(topR.t)} (${fi(topR.c)}/${fi(topR.g)}) · mín. ${min}`:`Ningún agente con ≥ ${min} ${u}`,false,true)}</div>
+  <div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div>
+  <div class="half"><div class="card" id="c3"></div><div class="card" id="c4"></div></div>
+  <h3>Comparativa mes a mes</h3><div class="card">${table(["Mes","Gestionadas","Realizadas","Var. realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa (p.p.)","Tendencia canc."],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fs(r.dr),fi(r.c),isNaN(r.vc)?"—":fs(r.vc)+"%",fp(r.t),fs(r.vt),trend(r.vc)]))}</div>
+  <h3>Por línea de negocio</h3><div class="card">${table(["Línea","Gestionadas","Realizadas","Cancelaciones","Pendientes","% cancelación","% s/ finalizadas"],lin.map(r=>[pretty(r.l),fi(r.g),fi(r.r),fi(r.c),fi(r.a),fp(r.t),fp(r.tf)]))}</div>
+  <h3>Conclusiones ejecutivas</h3>${ins(conclusions(d,min))}`;
+  plot("c1",[{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Evolución mensual ("+u+")",barmode:"group",height:380});
+  plot("c2",rateOK()?[{x,y:m.map(r=>r.t),mode:"lines+markers+text",text:m.map((r,i)=>i===m.length-1?fp(r.t):""),textposition:"top center",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}]:[],{title:"% cancelación mensual (s/ gestionadas)",height:380,showlegend:false,yaxis:{ticksuffix:"%"}},noRate);
+  const LN=Object.keys(LCOL).filter(l=>lin.some(z=>z.l===l));
+  plot("c3",rateOK()?LN.map(l=>{const ml=monthly(d.filter(r=>r.lin===l));return{x:ml.map(r=>ps(r.p)),y:ml.map(r=>r.t),name:pretty(l),mode:"lines+markers",line:{color:LCOL[l],width:2},marker:{size:7}}}):[],{title:"% cancelación por línea de negocio y mes",height:360,yaxis:{ticksuffix:"%"},xaxis:{categoryorder:"array",categoryarray:x}},noRate);
+  plot("c4",[{type:"bar",orientation:"h",y:mo.slice(0,8).reverse().map(o=>pretty(o.m)),x:mo.slice(0,8).reverse().map(o=>o.v),text:mo.slice(0,8).reverse().map(o=>fp(o.pct)),textposition:"outside",cliponaxis:false,marker:{color:mo.slice(0,8).reverse().map(o=>mcol(o.m))}}],{title:"Principales motivos de cancelación",height:360,showlegend:false,margin:{l:190,r:60,t:70,b:30},xaxis:{type:"linear"},yaxis:{type:"category"}},"No hay cancelaciones con los filtros seleccionados.")}
+ if(TAB==="cmp"){const all=filt(true),per=[...new Set(all.map(r=>r.p))].sort();
+  if(per.length<2){V.innerHTML="<div class='card'>Se necesitan al menos dos meses con datos para la comparativa.</div>";return}
+  if(!CMP||!per.includes(CMP.A)||!per.includes(CMP.B))CMP={A:per[per.length-2],B:per[per.length-1]};
+  const C=compare(all,CMP.A,CMP.B,min),A=ps(CMP.A),B=ps(CMP.B),row=(n,a,b,pct)=>[n,pct?fp(a):fi(a),pct?fp(b):fi(b),pct?fs(b-a)+" p.p.":fs(b-a),pct||!a?"—":fs((b-a)/a*100)+"%"];
+  V.innerHTML=warn+`<div class="bar"><div><label>Mes A (base)</label><select id="cA"></select></div><div><label>Mes B (comparado)</label><select id="cB"></select></div><p class="note" style="margin:0">Se aplican los demás filtros (línea, agente, motivo, estado, unidad). ${unitNote}</p></div>
+  <div class="grid">${kpi("Cancelaciones "+A+" → "+B,fi(C.tA.c)+" → "+fi(C.tB.c),delta(C.tA.c?(C.tB.c-C.tA.c)/C.tA.c*100:NaN,false))}${kpi("% cancelación",rateOK()?fp(C.tA.t)+" → "+fp(C.tB.t):"No calculable",delta(C.tB.t-C.tA.t,false," p.p."))}${kpi("Realizadas",fi(C.tA.r)+" → "+fi(C.tB.r),delta(C.tA.r?(C.tB.r-C.tA.r)/C.tA.r*100:NaN,true),true)}${kpi("Gestionadas",fi(C.tA.g)+" → "+fi(C.tB.g),"",true)}</div>
+  <div class="half"><div class="card" id="c1"></div><div class="card" id="c2"></div></div>
+  <h3>Lo detectado</h3>${ins(C.con)}
+  <h3>Indicadores</h3><div class="card">${table(["Indicador",pl(CMP.A),pl(CMP.B),"Var. abs.","Var. %"],[row("Gestionadas",C.tA.g,C.tB.g),row("Realizadas",C.tA.r,C.tB.r),row("Cancelaciones",C.tA.c,C.tB.c),row("Pendientes",C.tA.a,C.tB.a),...(rateOK()?[row("% cancelación",C.tA.t,C.tB.t,1),row("% s/ finalizadas",C.tA.tf,C.tB.tf,1)]:[])])}</div>
+  <h3>Por línea de negocio</h3><div class="card">${table(["Línea","Gest. "+A,"Gest. "+B,"Canc. "+A,"Canc. "+B,"% "+A,"% "+B,"Var. tasa (p.p.)"],C.lines.map(z=>[pretty(z.l),fi(z.a.g),fi(z.b.g),fi(z.a.c),fi(z.b.c),fp(z.a.t),fp(z.b.t),fs(z.b.t-z.a.t)]))}</div>
+  <h3>Por motivo (% sobre cancelaciones de cada mes)</h3><div class="card">${table(["Motivo","Canc. "+A,"% "+A,"Canc. "+B,"% "+B,"Var. canc.","Var. peso (p.p.)"],C.mots.map(z=>[pretty(z.m),fi(z.a.v),fp(z.a.pct),fi(z.b.v),fp(z.b.pct),fs(z.b.v-z.a.v),fs(z.b.pct-z.a.pct)]))}</div>
+  <h3>Por agente</h3><p class="note">Ordenado por variación de cancelaciones. "Muestra suficiente" = al menos ${min} ${u} gestionados en ambos meses.</p><div class="card">${table(["Agente","Gest. "+A,"Canc. "+A,"% "+A,"Gest. "+B,"Canc. "+B,"% "+B,"Var. canc.","Var. tasa (p.p.)","Muestra suficiente"],C.ags.sort((p,q)=>q.dc-p.dc).map(z=>[z.ag,fi(z.a.g),fi(z.a.c),fp(z.a.t),fi(z.b.g),fi(z.b.c),fp(z.b.t),fs(z.dc),fs(z.dt),z.ok?"sí":"no"]),"tCmpAg")}</div>`;
+  opts("cA",per,null,pl);opts("cB",per,null,pl);$("cA").value=CMP.A;$("cB").value=CMP.B;$("cA").onchange=e=>{CMP.A=+e.target.value;render()};$("cB").onchange=e=>{CMP.B=+e.target.value;render()};
+  plot("c1",[{x:C.lines.map(z=>pretty(z.l)),y:C.lines.map(z=>z.a.c),name:pl(CMP.A),type:"bar",marker:{color:"#BEBEBE"}},{x:C.lines.map(z=>pretty(z.l)),y:C.lines.map(z=>z.b.c),name:pl(CMP.B),type:"bar",marker:{color:"#E60000"}}],{title:"Cancelaciones por línea de negocio",barmode:"group",height:360});
+  const mt=C.mots.slice(0,8).reverse();plot("c2",[{type:"bar",orientation:"h",y:mt.map(z=>pretty(z.m)),x:mt.map(z=>z.a.pct),name:pl(CMP.A),marker:{color:"#BEBEBE"}},{type:"bar",orientation:"h",y:mt.map(z=>pretty(z.m)),x:mt.map(z=>z.b.pct),name:pl(CMP.B),marker:{color:"#E60000"}}],{title:"Peso de cada motivo (%)",barmode:"group",height:360,margin:{l:190,r:20,t:70,b:30},xaxis:{type:"linear",ticksuffix:"%"},yaxis:{type:"category"}},"No hay cancelaciones en los meses elegidos.")}
  if(TAB==="mot"){const per=[...new Set(d.map(r=>r.p))].sort().slice(-3),l3=d.filter(r=>per.includes(r.p)),mo=motives(l3),byM=per.map(p=>motives(l3.filter(r=>r.p===p)));
   const rows=mo.map(o=>{const v=byM.map(b=>(b.find(z=>z.m===o.m)||{v:0,pct:0}));const dp=v[v.length-1].pct-v[0].pct;return[pretty(o.m),...v.map(z=>fi(z.v)),...v.map(z=>fp(z.pct)),fi(o.v),fp(o.pct),fs(dp)+" p.p.",dp>1?"▲ Aumenta":dp<-1?"▼ Disminuye":"■ Estable"]});
-  V.innerHTML=`<p class="note">Últimos 3 meses con datos: <b>${per.map(pl).join(" · ")}</b>. % sobre el total de cancelaciones.</p><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="two"><div class="card" id="c3"></div><div class="card" id="c4"></div></div><h3>Tabla comparativa mensual</h3><div class="card">${table(["Motivo",...per.map(pl),...per.map(p=>"% "+ps(p)),"Total","% total","Var. peso","Tendencia"],rows,"tMot")}</div>`;
-  const r=[...mo].reverse();plot("c1",[{type:"bar",orientation:"h",y:r.map(o=>pretty(o.m)),x:r.map(o=>o.v),text:r.map(o=>`${fi(o.v)} (${fp(o.pct)})`),textposition:"outside",marker:{color:"#E60000"},cliponaxis:false}],{title:"Ranking de motivos",height:420,margin:{l:200,r:90,t:50,b:30}});
-  plot("c2",[{type:"pie",hole:.55,labels:mo.map(o=>pretty(o.m)),values:mo.map(o=>o.v),marker:{colors:mo.map(o=>mcol(o.m)),line:{color:"#fff",width:2}},sort:false}],{title:"Distribución porcentual",height:420,legend:{orientation:"v"}});
-  plot("c3",mo.map((o,i)=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{v:0}).v),name:pretty(o.m),mode:"lines+markers",line:{color:mcol(o.m),width:2}})),{title:"Evolución mensual por motivo",height:420,legend:{orientation:"v"}});
-  plot("c4",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{pct:0}).pct),name:pretty(o.m),type:"bar",marker:{color:mcol(o.m)}})),{title:"Peso de cada motivo por mes (%)",barmode:"stack",height:420,legend:{orientation:"v"},yaxis:{ticksuffix:"%",range:[0,100]}})}
- if(TAB==="ins"){V.innerHTML=`<p class="note">Realizadas = CERRADAS. Gestionadas = todas las líneas del mes.</p><div class="grid">${kpi("Realizadas en el periodo",fi(T.r),"",true)}${kpi("Realizadas "+pl(L.p),fi(L.r),"vs mes anterior "+delta(L.vr,true),true)}${kpi("Variación absoluta",fs(L.dr),"",true)}</div><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="card">${table(["Mes","Gestionadas","Realizadas","Var. abs.","Var. %","Tendencia"],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fs(r.dr),isNaN(r.vr)?"":fs(r.vr)+"%",isNaN(r.dr)?"—":r.dr>0?"▲ Sube":"▼ Baja"]))}</div>`;
+  V.innerHTML=`<p class="note">Últimos 3 meses con datos: <b>${per.map(pl).join(" · ")}</b>. % sobre el total de cancelaciones. ${unitNote}</p><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="two"><div class="card" id="c3"></div><div class="card" id="c4"></div></div><h3>Tabla comparativa mensual</h3><div class="card">${table(["Motivo",...per.map(pl),...per.map(p=>"% "+ps(p)),"Total","% total","Var. peso","Tendencia"],rows,"tMot")}</div>`;
+  const r=[...mo].reverse(),nc="No hay cancelaciones en los últimos meses con los filtros seleccionados.";plot("c1",[{type:"bar",orientation:"h",y:r.map(o=>pretty(o.m)),x:r.map(o=>o.v),text:r.map(o=>`${fi(o.v)} (${fp(o.pct)})`),textposition:"outside",marker:{color:"#E60000"},cliponaxis:false}],{title:"Ranking de motivos",height:420,margin:{l:200,r:90,t:60,b:30},xaxis:{type:"linear"},yaxis:{type:"category"}},nc);
+  plot("c2",[{type:"pie",hole:.55,labels:mo.map(o=>pretty(o.m)),values:mo.map(o=>o.v),marker:{colors:mo.map(o=>mcol(o.m)),line:{color:"#fff",width:2}},sort:false}],{title:"Distribución porcentual",height:420,legend:{orientation:"v"}},nc);
+  plot("c3",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{v:0}).v),name:pretty(o.m),mode:"lines+markers",line:{color:mcol(o.m),width:2}})),{title:"Evolución mensual por motivo",height:420,legend:{orientation:"v"}},nc);
+  plot("c4",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{pct:0}).pct),name:pretty(o.m),type:"bar",marker:{color:mcol(o.m)}})),{title:"Peso de cada motivo por mes (%)",barmode:"stack",height:420,legend:{orientation:"v"},yaxis:{ticksuffix:"%",range:[0,100]}},nc)}
+ if(TAB==="ins"){V.innerHTML=`<p class="note">Realizadas = CERRADAS. Gestionadas = todo lo gestionado en el mes. ${unitNote}</p><div class="grid">${kpi("Realizadas en el periodo",fi(T.r),"",true)}${kpi("Realizadas "+pl(L.p),fi(L.r),"vs mes anterior "+delta(L.vr,true),true)}${kpi("Variación absoluta",fs(L.dr),"",true)}</div><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="card">${table(["Mes","Gestionadas","Realizadas","Var. abs.","Var. %","Tendencia"],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fs(r.dr),isNaN(r.vr)?"—":fs(r.vr)+"%",trend(r.dr)]))}</div>`;
   plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}}],{title:"Gestionadas vs realizadas",barmode:"group",height:380});
-  plot("c2",[{x,y:m.map(r=>r.r),mode:"lines+markers",line:{color:"#4A4D4E",width:2}}],{title:"Evolución de realizadas",height:380,showlegend:false})}
+  const LN=Object.keys(LCOL).filter(l=>d.some(r=>r.lin===l));
+  plot("c2",LN.map(l=>{const ml=monthly(d.filter(r=>r.lin===l));return{x:ml.map(r=>ps(r.p)),y:ml.map(r=>r.r),name:pretty(l),type:"bar",marker:{color:LCOL[l]}}}),{title:"Realizadas por línea de negocio y mes",barmode:"stack",height:380,xaxis:{categoryorder:"array",categoryarray:x}},"No hay instalaciones realizadas con los filtros seleccionados.")}
  if(TAB==="can"){const hi=[...m].sort((a,b)=>b.c-a.c)[0],lo=[...m].sort((a,b)=>a.c-b.c)[0];
-  V.innerHTML=warn+`<div class="grid">${kpi("Cancelaciones periodo",fi(T.c))}${kpi("Cancelaciones "+pl(L.p),fi(L.c),"vs mes anterior "+delta(L.vc,false))}${kpi("Mes mayor incidencia",pl(hi.p),`${fi(hi.c)} · ${fp(hi.t)}`,false,true)}${kpi("Mes menor incidencia",pl(lo.p),`${fi(lo.c)} · ${fp(lo.t)}`,true,true)}</div><div class="card" id="c1"></div><div class="two"><div class="card" id="c2"></div><div class="card" id="c3"></div></div><div class="card">${table(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. %","% cancelación","Var. tasa (p.p.)","% s/ finalizadas"],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]))}</div>`;
-  plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title:"Instalaciones y cancelaciones en un mismo gráfico",barmode:"group",height:400});
-  plot("c2",[{x,y:m.map(r=>r.t),name:"% s/ gestionadas",mode:"lines+markers",line:{color:"#E60000"}},{x,y:m.map(r=>r.tf),name:"% s/ finalizadas",mode:"lines+markers",line:{color:"#4A4D4E"}}],{title:"Porcentaje de cancelación",height:360,yaxis:{ticksuffix:"%",gridcolor:"#eee"}});
-  plot("c3",[{x:x.slice(1),y:m.slice(1).map(r=>r.vc),type:"bar",marker:{color:m.slice(1).map(r=>r.vc>0?"#E60000":"#008A17")}}],{title:"Variación % de cancelaciones vs mes anterior",height:360,showlegend:false,yaxis:{ticksuffix:"%",gridcolor:"#eee"}})}
+  V.innerHTML=warn+`<p class="note">${unitNote}</p><div class="grid">${kpi("Cancelaciones periodo",fi(T.c))}${kpi("Cancelaciones "+pl(L.p),fi(L.c),"vs mes anterior "+delta(L.vc,false))}${kpi("Mes mayor incidencia",pl(hi.p),`${fi(hi.c)} · ${fp(hi.t)}`,false,true)}${kpi("Mes menor incidencia",pl(lo.p),`${fi(lo.c)} · ${fp(lo.t)}`,true,true)}</div><div class="card" id="c1"></div><div class="two"><div class="card" id="c2"></div><div class="card" id="c3"></div></div><div class="card">${table(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. %","% cancelación","Var. tasa (p.p.)","% s/ finalizadas"],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"—":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]))}</div>`;
+  plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title:"Instalaciones y cancelaciones por mes",barmode:"group",height:400});
+  plot("c2",rateOK()?[{x,y:m.map(r=>r.t),name:"% s/ gestionadas",mode:"lines+markers",line:{color:"#E60000"}},{x,y:m.map(r=>r.tf),name:"% s/ finalizadas",mode:"lines+markers",line:{color:"#4A4D4E"}}]:[],{title:"Porcentaje de cancelación por mes",height:360,yaxis:{ticksuffix:"%"}},noRate);
+  plot("c3",one?[]:[{x:x.slice(1),y:m.slice(1).map(r=>r.vc),type:"bar",marker:{color:m.slice(1).map(r=>r.vc>0?"#E60000":"#008A17")}}],{title:"Variación % de cancelaciones vs mes anterior",height:360,showlegend:false,yaxis:{ticksuffix:"%",rangemode:"normal"}},one||"Sin variaciones que mostrar.")}
  if(TAB==="age"){const ag=agents(d,min),r1=[...ag].sort((a,b)=>b.c-a.c||b.t-a.t),r2=ag.filter(a=>a.ok).sort((a,b)=>b.t-a.t),low=ag.filter(a=>!a.ok).sort((a,b)=>b.g-a.g);
-  const row=(a,i)=>[i+1,a.ag,fi(a.g),fi(a.r),fi(a.c),fp(a.t),fs(a.dif)+" p.p.",isNaN(a.vm)?"":fs(a.vm),a.ok?"sí":"no"];const C=["Pos.","Agente","Gestionadas","Realizadas","Cancelaciones","% cancelación","Dif. vs media","Var. mensual canc.","Muestra suficiente"];
-  V.innerHTML=warn+`<p class="note">% cancelación = cancelaciones del agente / gestionadas por el agente × 100. Media: <b>${fp(T.t)}</b>. Ranking 2 solo con ≥ ${min} gestiones.</p><div class="grid">${kpi("Agentes con actividad",fi(ag.length),"",true)}${kpi("Agentes evaluables",fi(r2.length),"",true)}${kpi("Sobre la media",fi(r2.filter(a=>a.dif>0).length),"solo evaluables")}</div>
-  <h3>Ranking 1 · Mayor número de cancelaciones</h3><div class="card">${table(C,r1.map(row),"tR1")}</div><h3>Ranking 2 · Mayor % de cancelación</h3><div class="card">${rateOK()?table(C,r2.map(row),"tR2"):"No calculable con filtro de estado."}</div><h3>Muestra insuficiente (&lt; ${min} gestiones)</h3><div class="card">${table(C,low.map(row))}</div>`}
- if(TAB==="cua"){const ag=agents(d,min),ok=ag.filter(a=>a.ok),ts=ok.map(a=>a.t).sort((a,b)=>a-b),q=p=>ts.length?ts[Math.floor(p*(ts.length-1))]:NaN,mean=ts.reduce((a,b)=>a+b,0)/ts.length,sd=Math.sqrt(ts.reduce((a,b)=>a+(b-mean)**2,0)/(ts.length-1));
-  const byc=[...ag].filter(a=>a.c).sort((a,b)=>b.c-a.c),tc=byc.reduce((s,a)=>s+a.c,0),n20=Math.max(1,Math.ceil(byc.length*.2)),c20=byc.slice(0,n20).reduce((s,a)=>s+a.c,0)/tc*100;
+  const row=(a,i)=>[i+1,a.ag,fi(a.g),fi(a.r),fi(a.c),fp(a.t),fs(a.dif)+" p.p.",isNaN(a.vm)?"—":fs(a.vm),a.ok?"sí":"no"];const C=["Pos.","Agente","Gestionadas","Realizadas","Cancelaciones","% cancelación","Dif. vs media","Var. mensual canc.","Muestra suficiente"];
+  const per=[...new Set(d.map(r=>r.p))].sort().slice(-6),top=[...ag].filter(a=>a.c).sort((a,b)=>b.c-a.c);
+  const mrow=a=>[a.ag,...per.map(p=>{const g=a.gP[p]||0,c=a.byP[p]||0;return g?`${fi(c)} (${fp(c/g*100)})`:"—"}),fi(a.c),fp(a.t)];
+  V.innerHTML=warn+`<p class="note">% cancelación = cancelaciones del agente / gestionadas por el agente × 100. Media: <b>${fp(T.t)}</b>. Ranking 2 solo con ≥ ${min} ${u} gestionados. ${unitNote}</p><div class="grid">${kpi("Agentes con actividad",fi(ag.length),"",true)}${kpi("Agentes evaluables",fi(r2.length),"",true)}${kpi("Sobre la media",fi(r2.filter(a=>a.dif>0).length),"solo evaluables")}</div>
+  <div class="half"><div class="card" id="c1"></div><div class="card" id="c2"></div></div>
+  <h3>Ranking 1 · Mayor número de cancelaciones</h3><div class="card">${table(C,r1.map(row),"tR1")}</div><h3>Ranking 2 · Mayor % de cancelación</h3><div class="card">${rateOK()?(r2.length?table(C,r2.map(row),"tR2"):`Ningún agente alcanza ${min} ${u} gestionados: baja el mínimo.`):noRate}</div>
+  <h3>Comparativa mensual por agente · cancelaciones (% cancelación) · últimos ${per.length} meses</h3><div class="card">${table(["Agente",...per.map(ps),"Total canc.","% total"],top.map(mrow),"tAgM")}</div>
+  <h3>Muestra insuficiente (&lt; ${min} ${u})</h3><div class="card">${table(C,low.map(row))}</div>`;
+  const t1=r1.slice(0,10).reverse();plot("c1",[{type:"bar",orientation:"h",y:t1.map(a=>a.ag),x:t1.map(a=>a.c),text:t1.map(a=>fi(a.c)),textposition:"outside",cliponaxis:false,marker:{color:"#E60000"}}],{title:"Top 10 por número de cancelaciones",height:400,showlegend:false,margin:{l:230,r:50,t:70,b:30},xaxis:{type:"linear"},yaxis:{type:"category"}},"No hay cancelaciones con los filtros seleccionados.");
+  const t2=r2.slice(0,10).reverse();plot("c2",rateOK()?[{type:"bar",orientation:"h",y:t2.map(a=>a.ag),x:t2.map(a=>a.t),text:t2.map(a=>fp(a.t)),textposition:"outside",cliponaxis:false,marker:{color:t2.map(a=>a.dif>0?"#E60000":"#4A4D4E")}}]:[],{title:`Top 10 por % de cancelación (≥ ${min} ${u})`,height:400,showlegend:false,margin:{l:230,r:60,t:70,b:30},xaxis:{type:"linear",ticksuffix:"%"},yaxis:{type:"category"}},rateOK()?`Ningún agente alcanza ${min} ${u} gestionados: baja el mínimo.`:noRate)}
+ if(TAB==="cua"){const ag=agents(d,min),ok=ag.filter(a=>a.ok),ts=ok.map(a=>a.t).sort((a,b)=>a-b),q=p=>ts.length?ts[Math.floor(p*(ts.length-1))]:NaN,mean=ts.length?ts.reduce((a,b)=>a+b,0)/ts.length:NaN,sd=ts.length>1?Math.sqrt(ts.reduce((a,b)=>a+(b-mean)**2,0)/(ts.length-1)):NaN;
+  const byc=[...ag].filter(a=>a.c).sort((a,b)=>b.c-a.c),tc=byc.reduce((s,a)=>s+a.c,0),n20=Math.max(1,Math.ceil(byc.length*.2)),c20=tc?byc.slice(0,n20).reduce((s,a)=>s+a.c,0)/tc*100:NaN;
   const q1=q(.25),q3=q(.75),out=ok.filter(a=>Math.abs(a.z)>2||a.t>q3+1.5*(q3-q1)||a.t<q1-1.5*(q3-q1)).sort((a,b)=>b.z-a.z);
   const rk=a=>{const s=[...a].map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]);const r=[];s.forEach(([v,i],k)=>r[i]=k);return r},pear=(a,b)=>{const n=a.length,ma=a.reduce((s,v)=>s+v,0)/n,mb=b.reduce((s,v)=>s+v,0)/n;let sab=0,sa=0,sb=0;for(let i=0;i<n;i++){sab+=(a[i]-ma)*(b[i]-mb);sa+=(a[i]-ma)**2;sb+=(b[i]-mb)**2}return sab/Math.sqrt(sa*sb)};
   const rho=ok.length>=8?pear(rk(ok.map(a=>a.g)),rk(ok.map(a=>a.t))):NaN;
   V.innerHTML=warn+`<h3>Conclusiones automáticas</h3>${ins(conclusions(d,min))}<div class="grid">${kpi("Media agentes",fp(mean),"",true)}${kpi("Mediana",fp(q(.5)),"",true)}${kpi("Desv. típica",isNaN(sd)?"n/d":sd.toFixed(1).replace(".",",")+" p.p.","",true)}${kpi("Concentración",fp(c20),`de las cancelaciones en el 20% de agentes (${n20})`)}${kpi("Spearman volumen vs tasa",isNaN(rho)?"n/d":rho.toFixed(2).replace(".",","),"descriptiva, no causal",true)}</div>
   <div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><h3>Valores atípicos (|z| &gt; 2 o fuera de RIC)</h3><div class="card">${table(["Agente","Gestionadas","Cancelaciones","% cancelación","Dif. vs media","z"],out.map(a=>[a.ag,fi(a.g),fi(a.c),fp(a.t),fs(a.dif)+" p.p.",a.z.toFixed(2).replace(".",",")]))}</div>`;
-  const lo=ag.filter(a=>!a.ok);plot("c1",[{x:lo.map(a=>a.g),y:lo.map(a=>a.t),text:lo.map(a=>a.ag),mode:"markers",name:"Muestra insuficiente",marker:{color:"#BEBEBE",size:8}},{x:ok.map(a=>a.g),y:ok.map(a=>a.t),text:ok.map(a=>a.ag),mode:"markers",name:"Evaluables",marker:{color:"#E60000",size:10,line:{color:"#fff",width:2}}}],{title:"Volumen vs % cancelación por agente",height:420,shapes:[{type:"line",xref:"paper",x0:0,x1:1,y0:T.t,y1:T.t,line:{dash:"dash",color:"#4A4D4E"}}],xaxis:{title:"Gestionadas"},yaxis:{ticksuffix:"%",gridcolor:"#eee"}});
-  let acc=0;plot("c2",[{x:byc.map((a,i)=>(i+1)/byc.length*100),y:byc.map(a=>(acc+=a.c)/tc*100),mode:"lines",fill:"tozeroy",line:{color:"#E60000"}}],{title:"Curva de concentración de cancelaciones",height:420,showlegend:false,xaxis:{ticksuffix:"%",title:"% de agentes"},yaxis:{ticksuffix:"%",gridcolor:"#eee"}})}
- if(TAB==="cal"){const Q=QUALITY;V.innerHTML=`<div class="grid">${kpi("Líneas leídas",fi(Q.read),"",true)}${kpi("Líneas utilizadas",fi(Q.used),"tras consolidar",true)}${kpi("Arrastres eliminados",fi(Q.carry),"misma línea en la hoja del mes siguiente",true)}${kpi("Cargado",Q.loaded.toLocaleString("es-ES"),"",true,true)}</div>
-  ${Q.ignored.length?`<div class="ins">ℹ️ Archivos sustituidos por un corte más reciente: ${Q.ignored.join(", ")}</div>`:""}<div class="card">${table(["Archivo","Hoja","Esquema","Filas válidas"],Q.sheets)}</div>`}
+  const lo=ag.filter(a=>!a.ok);plot("c1",rateOK()?[{x:lo.map(a=>a.g),y:lo.map(a=>a.t),text:lo.map(a=>a.ag),mode:"markers",name:"Muestra insuficiente",marker:{color:"#BEBEBE",size:8}},{x:ok.map(a=>a.g),y:ok.map(a=>a.t),text:ok.map(a=>a.ag),mode:"markers",name:"Evaluables",marker:{color:"#E60000",size:10,line:{color:"#fff",width:2}}}]:[],{title:"Volumen vs % cancelación por agente",height:420,shapes:[{type:"line",xref:"paper",x0:0,x1:1,y0:T.t,y1:T.t,line:{dash:"dash",color:"#4A4D4E"}}],xaxis:{type:"linear",title:"Gestionadas ("+u+")"},yaxis:{ticksuffix:"%"}},noRate);
+  let acc=0;plot("c2",tc?[{x:byc.map((a,i)=>(i+1)/byc.length*100),y:byc.map(a=>(acc+=a.c)/tc*100),mode:"lines",fill:"tozeroy",line:{color:"#E60000"}}]:[],{title:"Curva de concentración de cancelaciones",height:420,showlegend:false,xaxis:{type:"linear",ticksuffix:"%",title:"% de agentes"},yaxis:{ticksuffix:"%"}},"No hay cancelaciones con los filtros seleccionados.")}
+ if(TAB==="cal"){const Q=QUALITY;V.innerHTML=`<div class="grid">${kpi("Líneas leídas",fi(Q.read),"",true)}${kpi("Líneas utilizadas",fi(Q.used),"tras consolidar",true)}${kpi("Clientes (CLIENTE / CL UNICOS = 1)",fi(Q.usedK),"",true)}${kpi("Arrastres eliminados",fi(Q.carry),"misma línea en la hoja del mes siguiente",true)}${kpi("Datos del",Q.loaded.toLocaleString("es-ES"),"guardado en "+(STORE_SRC||"memoria"),true,true)}</div>
+  ${Q.noCli.length?`<div class="ins a">⚠️ Hojas sin columna de cliente (no suman clientes): ${esc(Q.noCli.join(", "))}</div>`:`<div class="ins p">✅ Todas las hojas de detalle tienen la columna de cliente (CLIENTE / CL UNICOS).</div>`}
+  ${Q.ignored.length?`<div class="ins">ℹ️ Archivos sustituidos por un corte más reciente: ${esc(Q.ignored.join(", "))}</div>`:""}<div class="card">${table(["Archivo","Hoja","Esquema","Columna cliente","Filas válidas","Clientes"],Q.sheets)}</div>`}
 }
-function exportXlsx(){const d=filt(),min=+document.getElementById("fMin").value||30,wb=XLSX.utils.book_new(),add=(n,a)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a),n);
- add("Resumen mensual",monthly(d).map(r=>({Mes:pl(r.p),Gestionadas:r.g,Realizadas:r.r,Cancelaciones:r.c,Pendientes:r.a,"% cancelacion":+r.t.toFixed(2),"% s/ finalizadas":+r.tf.toFixed(2)})));
- const per=[...new Set(d.map(r=>r.p))].sort().slice(-3);add("Motivos 3 meses",motives(d.filter(r=>per.includes(r.p))).map(o=>({Motivo:pretty(o.m),Cancelaciones:o.v,"% total":+o.pct.toFixed(2)})));
- const ag=agents(d,min);const f=a=>({Agente:a.ag,Gestionadas:a.g,Realizadas:a.r,Cancelaciones:a.c,"% cancelacion":+a.t.toFixed(2),"Dif vs media (pp)":+a.dif.toFixed(2),"Muestra suficiente":a.ok?"si":"no"});
+
+// ===================== Descargas =====================
+async function saveFile(name,data){const dl=await cap("downloads");
+ if(dl){try{await dl.save({filename:name,data});toast("✅ Archivo descargado: "+name);return}catch(e){if(e&&e.code==="declined")return;console.warn(e);if(e&&!["unavailable","not_granted","capability_disabled","capability_removed"].includes(e.code)){toast("No se pudo descargar: "+(e.message||e.code));return}}}
+ const blob=data instanceof Blob?data:new Blob([data]);const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+const stamp=()=>{const n=new Date();return n.getFullYear()+String(n.getMonth()+1).padStart(2,"0")+String(n.getDate()).padStart(2,"0")};
+function exportXlsx(){const d=filt(),min=+$("fMin").value||30,wb=XLSX.utils.book_new(),add=(n,a)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a.length?a:[{info:"sin datos"}]),n),r2=v=>isNaN(v)?null:+v.toFixed(2);
+ add("Resumen mensual",monthly(d).map(r=>({Mes:pl(r.p),Unidad:UN(),Gestionadas:r.g,Realizadas:r.r,Cancelaciones:r.c,Pendientes:r.a,"% cancelacion":r2(r.t),"Var tasa (pp)":r2(r.vt),"% s/ finalizadas":r2(r.tf)})));
+ const per=[...new Set(d.map(r=>r.p))].sort().slice(-3);add("Motivos 3 meses",motives(d.filter(r=>per.includes(r.p))).map(o=>({Motivo:pretty(o.m),Cancelaciones:o.v,"% total":r2(o.pct)})));
+ const ag=agents(d,min);const f=a=>({Agente:a.ag,Gestionadas:a.g,Realizadas:a.r,Cancelaciones:a.c,"% cancelacion":r2(a.t),"Dif vs media (pp)":r2(a.dif),"Muestra suficiente":a.ok?"si":"no"});
  add("Ranking cantidad",[...ag].sort((a,b)=>b.c-a.c).map(f));add("Ranking porcentaje",ag.filter(a=>a.ok).sort((a,b)=>b.t-a.t).map(f));
- add("Conclusiones",conclusions(d,min).map(([n,t])=>({nivel:n,conclusion:t})));XLSX.writeFile(wb,"informe_cancelaciones_gr_vodafone.xlsx")}
+ const ps6=[...new Set(d.map(r=>r.p))].sort();add("Agentes por mes",[...ag].filter(a=>a.c).sort((a,b)=>b.c-a.c).map(a=>{const o={Agente:a.ag};for(const p of ps6){o["Canc "+ps(p)]=a.byP[p]||0;o["% "+ps(p)]=a.gP[p]?r2((a.byP[p]||0)/a.gP[p]*100):null}return o}));
+ add("Conclusiones",conclusions(d,min).map(([n,t])=>({nivel:n,conclusion:t})));
+ saveFile(`informe_cancelaciones_gr_vodafone_${stamp()}.xlsx`,XLSX.write(wb,{bookType:"xlsx",type:"array"}))}
+
+// ===================== Informe PDF =====================
+const pdfT=s=>String(s??"").replace(/→/g,"->").replace(/▲/g,"+").replace(/▼/g,"-").replace(/■/g,"=").replace(/≥/g,">=").replace(/σ/g,"sd").replace(/[^\x00-\xFF]/g,"").trim();
+async function chartImg(data,lay,w=900,h=380){const el=document.createElement("div");el.style.cssText=`position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px`;document.body.appendChild(el);
+ try{const L={...LAY,...lay,width:w,height:h,yaxis:{...LAY.yaxis,...(lay.yaxis||{})},xaxis:{...LAY.xaxis,...(lay.xaxis||{})}};if(typeof L.title==="string")L.title={text:L.title,x:0.01};await Plotly.newPlot(el,data,L,{staticPlot:true});return await Plotly.toImage(el,{format:"png",width:w,height:h,scale:2})}
+ finally{Plotly.purge(el);el.remove()}}
+async function exportPdf(){
+ if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
+ toast("Generando el informe PDF…",15000);
+ const d=filt(),min=+$("fMin").value||30,T=tot(d),m=monthly(d),u=UN(),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=14;let y=0;
+ const RED=[230,0,0],GREY=[74,77,78];
+ const header=()=>{doc.setFillColor(...RED);doc.rect(0,0,W,16,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(pdfT("GR_VODAFONE · Informe de cancelaciones"),M,10.5);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text(pdfT("Generado "+new Date().toLocaleString("es-ES")),W-M,10.5,{align:"right"});doc.setTextColor(37,40,43);y=24};
+ const need=h=>{if(y+h>285){doc.addPage();header()}};
+ const h2=t=>{need(40);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.setTextColor(...RED);doc.text(pdfT(t),M,y);y+=2;doc.setDrawColor(...RED);doc.line(M,y,W-M,y);y+=6;doc.setTextColor(37,40,43)};
+ const para=(t,sz=9,color)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);if(color)doc.setTextColor(...color);const ls=doc.splitTextToSize(pdfT(t),W-2*M);for(const l of ls){need(5);doc.text(l,M,y);y+=sz*0.45}doc.setTextColor(37,40,43);y+=1.5};
+ const bullet=(lv,t)=>{const c=lv==="alerta"?RED:lv==="positivo"?[0,138,23]:GREY;doc.setFont("helvetica","normal");doc.setFontSize(9);const ls=doc.splitTextToSize(pdfT(t),W-2*M-6);need(ls.length*4.2+1.5);doc.setFillColor(...c);doc.circle(M+1.5,y-1.2,1.1,"F");for(const l of ls){doc.text(l,M+5,y);y+=4.2}y+=1.2};
+ const tbl=(cols,rows,widths)=>{const tw=W-2*M,ws=widths||cols.map(()=>tw/cols.length),rh=5.5;const head=()=>{need(rh*2);doc.setFillColor(...RED);doc.rect(M,y-4,tw,rh,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(7.5);let x=M;cols.forEach((c,i)=>{doc.text(doc.splitTextToSize(pdfT(c),ws[i]-2)[0],x+1,y);x+=ws[i]});y+=rh;doc.setTextColor(37,40,43);doc.setFont("helvetica","normal")};
+  head();rows.forEach((r,ri)=>{if(y+rh>285){doc.addPage();header();head()}if(ri%2){doc.setFillColor(245,245,245);doc.rect(M,y-4,tw,rh,"F")}let x=M;r.forEach((v,i)=>{doc.text(doc.splitTextToSize(pdfT(v),ws[i]-2)[0]||"",x+1,y);x+=ws[i]});y+=rh});y+=3};
+ const img=async(data,lay,hmm=70)=>{if(!data.length||!hasData(data))return;const png=await chartImg(data,lay);need(hmm+3);doc.addImage(png,"PNG",M,y,W-2*M,hmm);y+=hmm+4};
+ try{
+  header();
+  doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text(pdfT("Análisis de cancelaciones e instalaciones"),M,y);y+=7;
+  const v=id=>$(id).value,fl=[`Periodo: ${pl(+v("fDesde"))} - ${pl(+v("fHasta"))}`,`Línea: ${v("fLinea")?pretty(v("fLinea")):"Todas"}`,`Agente: ${v("fAgente")||"Todos"}`,`Motivo: ${v("fMotivo")?pretty(v("fMotivo")):"Todos"}`,`Estado: ${v("fEstado")||"Todos"}`,`Conteo por ${u}`];
+  para(fl.join(" · "),8.5,GREY);para(`Datos del ${QUALITY.loaded.toLocaleString("es-ES")} · Fuentes: ${QUALITY.files.join(", ")}`,7.5,GREY);
+  h2("1. Resumen ejecutivo");
+  tbl(["Indicador","Valor"],[["Gestionadas ("+u+")",fi(T.g)],["Instalaciones realizadas (CERRADA)",fi(T.r)],["Cancelaciones (CANCELADA)",fi(T.c)],["Pendientes (ABIERTA)",fi(T.a)],["% cancelación s/ gestionadas",rateOK()?fp(T.t):"No calculable"],["% cancelación s/ finalizadas",rateOK()?fp(T.tf):"No calculable"]],[120,62]);
+  h2("2. Lo detectado");for(const [lv,t] of conclusions(d,min))bullet(lv,t);
+  if(m.length>=2){const A=m[m.length-2].p,B=m[m.length-1].p,C=compare(filt(true),A,B,min);
+   h2(`3. Comparativa mensual: ${pl(A)} vs ${pl(B)}`);for(const [lv,t] of C.con)bullet(lv,t);
+   tbl(["Línea","Gest. "+ps(A),"Gest. "+ps(B),"Canc. "+ps(A),"Canc. "+ps(B),"% "+ps(A),"% "+ps(B),"Var. p.p."],C.lines.map(z=>[pretty(z.l),fi(z.a.g),fi(z.b.g),fi(z.a.c),fi(z.b.c),fp(z.a.t),fp(z.b.t),fs(z.b.t-z.a.t)]),[46,18,18,18,18,22,22,20]);
+   tbl(["Motivo","Canc. "+ps(A),"% "+ps(A),"Canc. "+ps(B),"% "+ps(B),"Var. peso p.p."],C.mots.slice(0,10).map(z=>[pretty(z.m),fi(z.a.v),fp(z.a.pct),fi(z.b.v),fp(z.b.pct),fs(z.b.pct-z.a.pct)]),[62,22,22,22,22,32])}
+  h2("4. Evolución mensual");
+  const x=m.map(r=>ps(r.p));
+  await img([{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Evolución mensual ("+u+")",barmode:"group"});
+  if(rateOK())await img([{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}],{title:"% cancelación mensual",showlegend:false,yaxis:{ticksuffix:"%"}},60);
+  tbl(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa p.p.","% s/ final."],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"-":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]),[32,22,22,22,22,22,20,20]);
+  const per=[...new Set(d.map(r=>r.p))].sort().slice(-3),l3=d.filter(r=>per.includes(r.p)),mo=motives(l3),byM=per.map(p=>motives(l3.filter(r=>r.p===p)));
+  h2("5. Motivos de cancelación · últimos 3 meses");
+  await img(mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{pct:0}).pct),name:pretty(o.m),type:"bar",marker:{color:mcol(o.m)}})),{title:"Peso de cada motivo por mes (%)",barmode:"stack",legend:{orientation:"v"},yaxis:{ticksuffix:"%",range:[0,100]}});
+  tbl(["Motivo",...per.map(p=>ps(p)),...per.map(p=>"% "+ps(p)),"% total"],mo.map(o=>{const v=byM.map(b=>b.find(z=>z.m===o.m)||{v:0,pct:0});return[pretty(o.m),...v.map(z=>fi(z.v)),...v.map(z=>fp(z.pct)),fp(o.pct)]}),[52,...per.map(()=>18),...per.map(()=>18),22].slice(0,2+per.length*2));
+  const ag=agents(d,min),r2=ag.filter(a=>a.ok).sort((a,b)=>b.t-a.t).slice(0,10),r1=[...ag].sort((a,b)=>b.c-a.c).slice(0,10);
+  h2("6. Agentes");para(`% cancelación = cancelaciones del agente / gestionadas por el agente. Media: ${fp(T.t)}. Ranking por % solo con al menos ${min} ${u} gestionados.`,8.5,GREY);
+  const AC=["Agente","Gestionadas","Cancelaciones","% cancelación","Dif. vs media"],AW=[78,26,26,26,26],ar=a=>[a.ag,fi(a.g),fi(a.c),fp(a.t),fs(a.dif)+" p.p."];
+  para("Top 10 por número de cancelaciones",9.5);tbl(AC,r1.map(ar),AW);
+  if(rateOK()){para("Top 10 por % de cancelación",9.5);r2.length?tbl(AC,r2.map(ar),AW):para(`Ningún agente alcanza ${min} ${u} gestionados.`)}
+  h2("7. Definiciones");para(`Unidad: ${u==="clientes"?"clientes (Vodafone: columna CLIENTE = 1; Lowi: columna CL UNICOS = 1)":"líneas de producto (cada fila del Excel)"}. Gestionadas = todo lo gestionado en el mes de gestión (Vodafone: MUESTRA BO; Lowi: MES). Realizadas = estado CERRADA. Cancelaciones = estado CANCELADA. Pendientes = ABIERTA. % cancelación = cancelaciones / gestionadas x 100; también se muestra sobre finalizadas (realizadas + canceladas). El % por motivo se calcula sobre el total de cancelaciones. Las filas repetidas de meses anteriores en hojas posteriores se consolidan conservando la versión más reciente.`,8.5);
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(...GREY);doc.text(`Página ${i} de ${n}`,W-M,292,{align:"right"})}
+  await saveFile(`informe_cancelaciones_gr_vodafone_${stamp()}.pdf`,doc.output("arraybuffer"))
+ }catch(e){console.error(e);toast("Error generando el PDF: "+e.message,8000)}}
+
+// ===================== Arranque =====================
+ROLE=sessionStorage.getItem("grv_role");if(ROLE==="back"||ROLE==="jefe")start();
 </script>
 </body>
 </html>
