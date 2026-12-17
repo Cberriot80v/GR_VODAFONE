@@ -193,7 +193,8 @@ Desarrollo local → pytest → git commit → git push → GitHub (CI) → Stre
 
 Los Excel se leen en el navegador. Solo se guarda un **resumen agregado** (mes, línea, agente, estado, motivo y conteos), nunca filas de clientes:
 en la versión alojada en Claude se guarda en su base de datos compartida (Dirección la ve sin cargar nada); fuera de ella, en el navegador (`localStorage`).
-Nada se sube a GitHub.
+En **GitHub Pages**, Dirección ve los datos publicados en `docs/datos/dataset.json` (solo agregados: mes, línea, agente, estado, motivo y conteos; incluye nombres de agentes y el repositorio es público, decisión tomada el 17/12/2026).
+Para actualizarlo: entra como Back Office, carga los Excel, pulsa **📤 Paquete para Dirección** y sube el `dataset.json` descargado a `docs/datos/` en GitHub (Add file → Upload files), sustituyendo el anterior.
 
 - Conteo por defecto **por clientes**: Vodafone columna `CLIENTE = 1`, Lowi columna `CL UNICOS = 1` (selector "Contar por" para ver líneas).
 - Pestaña **Comparativa mensual** (mes A vs mes B por línea, motivo y agente) y tablas mes a mes.
