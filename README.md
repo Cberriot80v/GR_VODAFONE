@@ -199,4 +199,4 @@ Nada se sube a GitHub.
 - Pestaña **Comparativa mensual** (mes A vs mes B por línea, motivo y agente) y tablas mes a mes.
 - Botón **Informe PDF** con resumen, lo detectado, comparativa del último mes, evolución, motivos y agentes.
 
-Para cambiar las credenciales, edita `CREDS`: clave = SHA-256 de `usuario:contraseña` (`python scripts/hash_password.py`), valor = `back` o `jefe`.
+Para cambiar las credenciales, edita `CREDS`: clave = SHA-256 de `usuario:contraseña` (con `python scripts/hash_password.py`, escribiendo `usuario:contraseña` con el usuario en minúsculas cuando pida la contraseña), valor = `back` o `jefe`.
