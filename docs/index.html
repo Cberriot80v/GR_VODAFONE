@@ -41,6 +41,17 @@ td{padding:5px 8px;border-bottom:1px solid #eee}.tw{max-height:520px;overflow:au
 #login input{width:100%;margin:6px 0 12px}.box{border:2px dashed var(--red);border-radius:12px;padding:40px;text-align:center;background:#fff;margin:30px auto;max-width:720px}
 .hide{display:none!important}#status{font-size:13px;color:var(--t2);margin-top:8px}
 #toast{position:fixed;right:18px;bottom:18px;background:var(--grey);color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;max-width:420px;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:9}
+@media(max-width:700px){
+ .hdr{padding:10px 12px;gap:8px;flex-wrap:wrap}.hdr h1{font-size:15px}.hdr p{font-size:11px}.logo{width:32px;height:32px;font-size:18px}.hdr .sp{display:none}
+ .wrap{padding:8px 6px}.bar{gap:8px;padding:10px}.bar>div{flex:1 1 44%;min-width:0}.bar select,.bar input{width:100%}.bar>button{flex:1 1 44%}
+ select,input{font-size:16px}
+ .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}.tabs button{white-space:nowrap;flex:0 0 auto;padding:8px 10px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:10px}.kpi .v{font-size:19px}.kpi .v.s{font-size:13px}
+ table{font-size:12px}td,th{white-space:nowrap}.card{padding:6px}
+ #login{margin:30px 12px;padding:20px}.box{padding:20px 14px;margin:12px 4px}#toast{left:10px;right:10px;bottom:10px}
+}
+.mob{display:none}
+@media(max-width:700px){.mob{display:block;flex:1 1 100%!important}#fbar:not(.open)>div{display:none}}
 .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#eee;color:var(--t)}
 </style>
 </head>
@@ -70,7 +81,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}.tw{max-height:520px;overflow:au
 </div>
 
 <div id="app" class="wrap hide">
-  <div class="bar">
+  <div class="bar" id="fbar"><button class="mob" onclick="$('fbar').classList.toggle('open');this.textContent=$('fbar').classList.contains('open')?'🔎 Ocultar filtros ▴':'🔎 Filtros ▾'">🔎 Filtros ▾</button>
     <div><label>Contar por</label><select id="fUnidad"><option value="k">Clientes (CLIENTE / CL UNICOS)</option><option value="n">Líneas de producto</option></select></div>
     <div><label>Línea de negocio</label><select id="fLinea"></select></div>
     <div><label>Desde</label><select id="fDesde"></select></div>
@@ -276,11 +287,16 @@ function addLabels(data,lay){const pct=!!((lay.yaxis||{}).ticksuffix==="%"||(lay
   if(t.type==="bar"){const vals=t.orientation==="h"?t.x:t.y;if(vals.length>31)return t;return{...t,text:vals.map(v=>stack&&pct&&v<4?"":v?f(v):""),textposition:stack?"inside":"outside",textfont:{size:10},cliponaxis:false,insidetextanchor:"middle"}}
   if((t.mode||"").includes("lines")&&t.y&&t.y.length<=31&&!t.fill)return{...t,mode:t.mode.includes("text")?t.mode:t.mode+"+text",text:t.y.map(f),textposition:"top center",textfont:{size:10,color:(t.line&&t.line.color)||"#25282B"},cliponaxis:false};
   return t})}
+// Deja espacio sobre las barras para que la etiqueta no se corte
+function headroom(data,L){if(L.barmode==="stack"||(L.yaxis&&L.yaxis.range))return;const v=data.filter(t=>t.type==="bar"&&t.orientation!=="h").flatMap(t=>t.y||[]).filter(x=>x!=null&&!isNaN(x));
+ if(v.length&&v.length<=31*data.length){const mx=Math.max(...v),mn=Math.min(0,...v);if(mx>0)L.yaxis={...L.yaxis,range:[mn<0?mn*1.2:0,mx*1.15]}}
+ const h=data.filter(t=>t.type==="bar"&&t.orientation==="h").flatMap(t=>t.x||[]).filter(x=>x!=null&&!isNaN(x));if(h.length&&!(L.xaxis&&L.xaxis.range)){const mx=Math.max(...h);if(mx>0)L.xaxis={...L.xaxis,range:[0,mx*1.15]}}}
 function hasData(data){return data.some(t=>(t.values||t.y||t.x||[]).some((v,i)=>{const val=t.orientation==="h"?t.x[i]:(t.values||t.y||[])[i];return val!=null&&!Number.isNaN(+val)&&+val!==0}))}
 function plot(id,data,lay,emptyMsg){const el=$(id);if(!el)return;const title=(lay&&lay.title)||"";
  if(!data.length||!hasData(data)){el.innerHTML=`<div class="empty"><div><b>${esc(title)}</b>${esc(emptyMsg||"No hay datos para este gráfico con los filtros seleccionados.")}</div></div>`;return}
  const L={...LAY,...lay,yaxis:{...LAY.yaxis,...(lay.yaxis||{})},xaxis:{...LAY.xaxis,...(lay.xaxis||{})}};if(typeof L.title==="string")L.title={text:L.title,x:0.01,y:0.97};
- Plotly.newPlot(id,addLabels(data,lay),L,{displaylogo:false,responsive:true})}
+ headroom(data,L);if(window.innerWidth<700){const mg=L.margin||{};L.margin={...mg,l:Math.min(mg.l||50,mg.l>100?120:45),r:Math.min(mg.r||15,40),t:Math.max(mg.t||70,60),b:Math.max(mg.b||40,40)};L.height=Math.min(L.height||380,360);L.font={...L.font,size:10};L.legend={orientation:"h",x:0,y:-0.22,font:{size:10}};if(L.title&&L.title.text)L.title={...L.title,font:{size:13}}}
+ Plotly.newPlot(id,addLabels(data,lay),L,{displaylogo:false,responsive:true,displayModeBar:window.innerWidth>=700?"hover":false})}
 function table(cols,rows,id){return `<div class="tw"><table id="${id||""}"><tr>${cols.map((c,i)=>`<th onclick="sortT(this,${i})">${esc(c)}</th>`).join("")}</tr>${rows.map(r=>"<tr>"+r.map(v=>`<td>${esc(v)}</td>`).join("")+"</tr>").join("")}</table></div>`}
 function sortT(th,i){const t=th.closest("table"),rs=[...t.rows].slice(1),asc=th.dataset.a!=="1";th.dataset.a=asc?"1":"0";
  const num=s=>{const x=parseFloat(String(s).replace(/\./g,"").replace(/[^\d,\-+]/g,"").replace(",","."));return isNaN(x)?null:x};
@@ -351,19 +367,29 @@ function renderTab(){
   plot("c4",[{type:"bar",orientation:"h",y:mo.slice(0,8).reverse().map(o=>pretty(o.m)),x:mo.slice(0,8).reverse().map(o=>o.v),text:mo.slice(0,8).reverse().map(o=>fp(o.pct)),textposition:"outside",cliponaxis:false,marker:{color:mo.slice(0,8).reverse().map(o=>mcol(o.m))}}],{title:"Principales motivos de cancelación",height:360,showlegend:false,margin:{l:190,r:60,t:70,b:30},xaxis:{type:"linear"},yaxis:{type:"category"}},"No hay cancelaciones con los filtros seleccionados.")}
  if(TAB==="cmp"){const all=filt(true),per=[...new Set(all.map(r=>r.p))].sort();
   if(per.length<2){V.innerHTML="<div class='card'>Se necesitan al menos dos meses con datos para la comparativa.</div>";return}
-  if(!CMP||!per.includes(CMP.A)||!per.includes(CMP.B))CMP={A:per[per.length-2],B:per[per.length-1]};
-  const C=compare(all,CMP.A,CMP.B,min),A=ps(CMP.A),B=ps(CMP.B),row=(n,a,b,pct)=>[n,pct?fp(a):fi(a),pct?fp(b):fi(b),pct?fs(b-a)+" p.p.":fs(b-a),pct||!a?"—":fs((b-a)/a*100)+"%"];
-  V.innerHTML=warn+`<div class="bar"><div><label>Mes A (base)</label><select id="cA"></select></div><div><label>Mes B (comparado)</label><select id="cB"></select></div><p class="note" style="margin:0">Se aplican los demás filtros (línea, agente, motivo, estado, unidad). ${unitNote}</p></div>
-  <div class="grid">${kpi("Cancelaciones "+A+" → "+B,fi(C.tA.c)+" → "+fi(C.tB.c),delta(C.tA.c?(C.tB.c-C.tA.c)/C.tA.c*100:NaN,false))}${kpi("% cancelación",rateOK()?fp(C.tA.t)+" → "+fp(C.tB.t):"No calculable",delta(C.tB.t-C.tA.t,false," p.p."))}${kpi("Realizadas",fi(C.tA.r)+" → "+fi(C.tB.r),delta(C.tA.r?(C.tB.r-C.tA.r)/C.tA.r*100:NaN,true),true)}${kpi("Gestionadas",fi(C.tA.g)+" → "+fi(C.tB.g),"",true)}</div>
-  <div class="half"><div class="card" id="c1"></div><div class="card" id="c2"></div></div>
-  <h3>Lo detectado</h3>${ins(C.con)}
-  <h3>Indicadores</h3><div class="card">${table(["Indicador",pl(CMP.A),pl(CMP.B),"Var. abs.","Var. %"],[row("Gestionadas",C.tA.g,C.tB.g),row("Realizadas",C.tA.r,C.tB.r),row("Cancelaciones",C.tA.c,C.tB.c),row("Pendientes",C.tA.a,C.tB.a),...(rateOK()?[row("% cancelación",C.tA.t,C.tB.t,1),row("% s/ finalizadas",C.tA.tf,C.tB.tf,1)]:[])])}</div>
-  <h3>Por línea de negocio</h3><div class="card">${table(["Línea","Gest. "+A,"Gest. "+B,"Canc. "+A,"Canc. "+B,"% "+A,"% "+B,"Var. tasa (p.p.)"],C.lines.map(z=>[pretty(z.l),fi(z.a.g),fi(z.b.g),fi(z.a.c),fi(z.b.c),fp(z.a.t),fp(z.b.t),fs(z.b.t-z.a.t)]))}</div>
-  <h3>Por motivo (% sobre cancelaciones de cada mes)</h3><div class="card">${table(["Motivo","Canc. "+A,"% "+A,"Canc. "+B,"% "+B,"Var. canc.","Var. peso (p.p.)"],C.mots.map(z=>[pretty(z.m),fi(z.a.v),fp(z.a.pct),fi(z.b.v),fp(z.b.pct),fs(z.b.v-z.a.v),fs(z.b.pct-z.a.pct)]))}</div>
-  <h3>Por agente</h3><p class="note">Ordenado por variación de cancelaciones. "Muestra suficiente" = al menos ${min} ${u} gestionados en ambos meses.</p><div class="card">${table(["Agente","Gest. "+A,"Canc. "+A,"% "+A,"Gest. "+B,"Canc. "+B,"% "+B,"Var. canc.","Var. tasa (p.p.)","Muestra suficiente"],C.ags.sort((p,q)=>q.dc-p.dc).map(z=>[z.ag,fi(z.a.g),fi(z.a.c),fp(z.a.t),fi(z.b.g),fi(z.b.c),fp(z.b.t),fs(z.dc),fs(z.dt),z.ok?"sí":"no"]),"tCmpAg")}</div>`;
-  opts("cA",per,null,pl);opts("cB",per,null,pl);$("cA").value=CMP.A;$("cB").value=CMP.B;$("cA").onchange=e=>{CMP.A=+e.target.value;render()};$("cB").onchange=e=>{CMP.B=+e.target.value;render()};
-  plot("c1",[{x:C.lines.map(z=>pretty(z.l)),y:C.lines.map(z=>z.a.c),name:pl(CMP.A),type:"bar",marker:{color:"#BEBEBE"}},{x:C.lines.map(z=>pretty(z.l)),y:C.lines.map(z=>z.b.c),name:pl(CMP.B),type:"bar",marker:{color:"#E60000"}}],{title:"Cancelaciones por línea de negocio",barmode:"group",height:360});
-  const mt=C.mots.slice(0,8).reverse();plot("c2",[{type:"bar",orientation:"h",y:mt.map(z=>pretty(z.m)),x:mt.map(z=>z.a.pct),name:pl(CMP.A),marker:{color:"#BEBEBE"}},{type:"bar",orientation:"h",y:mt.map(z=>pretty(z.m)),x:mt.map(z=>z.b.pct),name:pl(CMP.B),marker:{color:"#E60000"}}],{title:"Peso de cada motivo (%)",barmode:"group",height:360,margin:{l:190,r:20,t:70,b:30},xaxis:{type:"linear",ticksuffix:"%"},yaxis:{type:"category"}},"No hay cancelaciones en los meses elegidos.")}
+  if(!CMP||!Array.isArray(CMP.sel)||CMP.sel.filter(p=>per.includes(p)).length<2)CMP={sel:per.slice(-3)};
+  const S=CMP.sel.filter(p=>per.includes(p)).sort((a,b)=>a-b),A=S[0],B=S[S.length-1],C=compare(all,A,B,min),cm=curMonth();
+  const byM=S.map(p=>{const dp=all.filter(x=>x.p===p);return{p,t:tot(dp),mo:motives(dp),lines:Object.fromEntries([...new Set(all.map(x=>x.lin))].map(l=>[l,tot(dp.filter(x=>x.lin===l))])),ag:agents(dp,min)}});
+  const LN=[...new Set(all.map(x=>x.lin))].sort(),lab=p=>ps(p)+(p===cm?" (en curso)":"");
+  const ind=[["Gestionadas",z=>z.g],["Realizadas",z=>z.r],["Cancelaciones",z=>z.c],["Pendientes",z=>z.a],...(rateOK()?[["% cancelación",z=>z.t,1],["% s/ finalizadas",z=>z.tf,1]]:[])];
+  const mots=[...new Set(byM.flatMap(b=>b.mo.map(o=>o.m)))].sort((a,b)=>(byM[byM.length-1].mo.find(o=>o.m===b)||{v:0}).v-(byM[byM.length-1].mo.find(o=>o.m===a)||{v:0}).v);
+  const agN=[...new Set(byM.flatMap(b=>b.ag.map(a=>a.ag)))],agR=agN.map(n=>{const v=byM.map(b=>b.ag.find(a=>a.ag===n)||{g:0,c:0,t:NaN});return{n,v,dc:v[v.length-1].c-v[0].c,ok:v[0].g>=min&&v[v.length-1].g>=min}}).sort((a,b)=>b.dc-a.dc);
+  V.innerHTML=warn+`<div class="card"><label class="note" style="display:block;margin-bottom:6px">MESES A COMPARAR (marca los que quieras; la variación se calcula entre el primero y el último marcado)</label>
+   <div style="display:flex;flex-wrap:wrap;gap:6px 14px">${per.map(p=>`<label style="white-space:nowrap"><input type="checkbox" class="cmpM" value="${p}"${S.includes(p)?" checked":""}> ${pl(p)}${p===cm?" <span class='pill'>en curso</span>":""}</label>`).join("")}</div>
+   <p class="note" style="margin:8px 0 0">Se aplican los demás filtros (línea, agente, motivo, estado, unidad). ${unitNote}${S.includes(cm)?` <b>${pl(cm)} está en curso: sus cifras son parciales.</b>`:""}</p></div>
+  <div class="grid">${kpi("Cancelaciones "+ps(A)+" → "+ps(B),fi(C.tA.c)+" → "+fi(C.tB.c),delta(C.tA.c?(C.tB.c-C.tA.c)/C.tA.c*100:NaN,false))}${kpi("% cancelación",rateOK()?fp(C.tA.t)+" → "+fp(C.tB.t):"No calculable",delta(C.tB.t-C.tA.t,false," p.p."))}${kpi("Realizadas",fi(C.tA.r)+" → "+fi(C.tB.r),delta(C.tA.r?(C.tB.r-C.tA.r)/C.tA.r*100:NaN,true),true)}${kpi("Gestionadas",fi(C.tA.g)+" → "+fi(C.tB.g),"",true)}</div>
+  <div class="half"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="half"><div class="card" id="c3"></div><div class="card" id="c4"></div></div>
+  <h3>Lo detectado (${pl(A)} → ${pl(B)})</h3>${ins(C.con)}
+  <h3>Indicadores por mes</h3><div class="card">${table(["Indicador",...S.map(lab),`Var. ${ps(A)}→${ps(B)}`],ind.map(([n,f,pc])=>[n,...byM.map(b=>pc?fp(f(b.t)):fi(f(b.t))),pc?fs(f(C.tB)-f(C.tA))+" p.p.":fs(f(C.tB)-f(C.tA))]))}</div>
+  <h3>Por línea de negocio · cancelaciones (% cancelación)</h3><div class="card">${table(["Línea",...S.map(lab),"Var. tasa (p.p.)"],LN.map(l=>[pretty(l),...byM.map(b=>b.lines[l].g?`${fi(b.lines[l].c)} (${fp(b.lines[l].t)})`:"—"),fs(byM[byM.length-1].lines[l].t-byM[0].lines[l].t)]))}</div>
+  <h3>Por motivo · cancelaciones (% sobre las cancelaciones del mes)</h3><div class="card">${table(["Motivo",...S.map(lab),"Var. peso (p.p.)"],mots.map(m=>{const v=byM.map(b=>b.mo.find(o=>o.m===m)||{v:0,pct:0});return[pretty(m),...v.map(z=>`${fi(z.v)} (${fp(z.pct)})`),fs(v[v.length-1].pct-v[0].pct)]}))}</div>
+  <h3>Por agente · cancelaciones (% cancelación)</h3><p class="note">Ordenado por variación de cancelaciones entre ${pl(A)} y ${pl(B)}. "Muestra suficiente" = al menos ${min} ${u} gestionados en ambos meses.</p><div class="card">${table(["Agente",...S.map(lab),"Var. canc.","Muestra suficiente"],agR.map(a=>[a.n,...a.v.map(z=>z.g?`${fi(z.c)} (${fp(z.t)})`:"—"),fs(a.dc),a.ok?"sí":"no"]),"tCmpAg")}</div>`;
+  V.querySelectorAll(".cmpM").forEach(el=>el.onchange=()=>{const sel=[...V.querySelectorAll(".cmpM:checked")].map(x=>+x.value);if(sel.length<2){el.checked=true;toast("Marca al menos dos meses.");return}CMP.sel=sel;render()});
+  const MC=["#BEBEBE","#9C9C9C","#6E6E6E","#4A4D4E","#F2A600","#E60000"],mc=i=>i===S.length-1?"#E60000":MC[Math.max(0,MC.length-2-(S.length-2-i))]||"#BEBEBE";
+  plot("c1",byM.map((b,i)=>({x:LN.map(pretty),y:LN.map(l=>b.lines[l].c),name:lab(b.p),type:"bar",marker:{color:mc(i)}})),{title:"Cancelaciones por línea de negocio y mes",barmode:"group",height:380});
+  plot("c2",rateOK()?LN.map(l=>({x:S.map(lab),y:byM.map(b=>b.lines[l].g?b.lines[l].t:null),name:pretty(l),mode:"lines+markers",line:{color:LCOL[l]||"#257de0",width:2},marker:{size:8}})):[],{title:"% cancelación por línea de negocio",height:380,yaxis:{ticksuffix:"%"},xaxis:{categoryorder:"array",categoryarray:S.map(lab)}},noRate);
+  plot("c3",[{x:S.map(lab),y:byM.map(b=>b.t.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x:S.map(lab),y:byM.map(b=>b.t.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x:S.map(lab),y:byM.map(b=>b.t.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Realizadas, cancelaciones y pendientes por mes",barmode:"group",height:380});
+  const mt=mots.slice(0,8).reverse();plot("c4",byM.map((b,i)=>({type:"bar",orientation:"h",y:mt.map(pretty),x:mt.map(m=>(b.mo.find(o=>o.m===m)||{pct:0}).pct),name:lab(b.p),marker:{color:mc(i)}})),{title:"Peso de cada motivo por mes (%)",barmode:"group",height:380+mt.length*S.length*4,margin:{l:190,r:50,t:70,b:30},xaxis:{type:"linear",ticksuffix:"%"},yaxis:{type:"category"}},"No hay cancelaciones en los meses elegidos.")}
  if(TAB==="mot"){const per=[...new Set(d.map(r=>r.p))].sort().slice(-3),l3=d.filter(r=>per.includes(r.p)),mo=motives(l3),byM=per.map(p=>motives(l3.filter(r=>r.p===p)));
   const rows=mo.map(o=>{const v=byM.map(b=>(b.find(z=>z.m===o.m)||{v:0,pct:0}));const dp=v[v.length-1].pct-v[0].pct;return[pretty(o.m),...v.map(z=>fi(z.v)),...v.map(z=>fp(z.pct)),fi(o.v),fp(o.pct),fs(dp)+" p.p.",dp>1?"▲ Aumenta":dp<-1?"▼ Disminuye":"■ Estable"]});
   V.innerHTML=`<p class="note">Últimos 3 meses con datos: <b>${per.map(pl).join(" · ")}</b>. % sobre el total de cancelaciones. ${unitNote}</p><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="two"><div class="card" id="c3"></div><div class="card" id="c4"></div></div><h3>Tabla comparativa mensual</h3><div class="card">${table(["Motivo",...per.map(pl),...per.map(p=>"% "+ps(p)),"Total","% total","Var. peso","Tendencia"],rows,"tMot")}</div>`;
@@ -513,7 +539,7 @@ function quickRead(d){const out=[],u=UN(),mm=monthly(d),done=mm.filter(x=>x.p<cu
 const GUIDE={
  res:"Arriba están los totales del periodo elegido. <b>Gestionadas</b> = todo lo que entró a Back Office; <b>Realizadas</b> = instalaciones completadas (CERRADA); <b>Cancelaciones</b> = CANCELADA; <b>Pendientes</b> = aún abiertas. <b>% cancelación</b> = de cada 100 gestionados, cuántos se cancelaron (más bajo es mejor). Verde = mejora, rojo = empeora. Con «Ver evolutivo por» cambias los gráficos a mes, semana o día (día y semana usan la fecha de venta).",
  obj:"Cada objetivo muestra el <b>punto de partida</b> (mes base), el <b>valor actual</b> (último mes completo) y la <b>meta</b>. La línea discontinua es el camino previsto hasta la meta: si la línea roja (real) va por debajo en indicadores a la baja (o por encima en instalaciones), vamos bien. La barra indica el % del camino recorrido.",
- cmp:"Compara dos meses: elige el mes base (A) y el mes a comparar (B). Las flechas y colores indican si se mejora o empeora. «Lo detectado» resume en frases lo más relevante.",
+ cmp:"Marca los meses que quieras comparar (por defecto, los 3 últimos). Las tablas y gráficos muestran cada mes elegido y la variación entre el primero y el último. Las flechas y colores indican si se mejora o empeora. «Lo detectado» resume en frases lo más relevante.",
  mot:"Muestra por qué se cancela. El % de cada motivo es sobre el total de cancelaciones de ese mes, por eso cada mes suma 100%.",
  ins:"Instalaciones realizadas (CERRADA) frente a todo lo gestionado, por mes, semana o día.",
  can:"Volumen y % de cancelación en el tiempo. «% s/ finalizadas» solo cuenta lo ya cerrado o cancelado (sin pendientes).",
@@ -558,7 +584,7 @@ function exportXlsx(){const d=filt(),min=+$("fMin").value||30,wb=XLSX.utils.book
 // ===================== Informe PDF =====================
 const pdfT=s=>String(s??"").replace(/→/g,"->").replace(/▲/g,"+").replace(/▼/g,"-").replace(/■/g,"=").replace(/≥/g,">=").replace(/σ/g,"sd").replace(/[^\x00-\xFF]/g,"").trim();
 async function chartImg(data,lay,w=900,h=380){const el=document.createElement("div");el.style.cssText=`position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px`;document.body.appendChild(el);
- try{const L={...LAY,...lay,width:w,height:h,yaxis:{...LAY.yaxis,...(lay.yaxis||{})},xaxis:{...LAY.xaxis,...(lay.xaxis||{})}};if(typeof L.title==="string")L.title={text:L.title,x:0.01};await Plotly.newPlot(el,addLabels(data,lay),L,{staticPlot:true});return await Plotly.toImage(el,{format:"png",width:w,height:h,scale:2})}
+ try{const L={...LAY,...lay,width:w,height:h,yaxis:{...LAY.yaxis,...(lay.yaxis||{})},xaxis:{...LAY.xaxis,...(lay.xaxis||{})}};if(typeof L.title==="string")L.title={text:L.title,x:0.01};headroom(data,L);await Plotly.newPlot(el,addLabels(data,lay),L,{staticPlot:true});return await Plotly.toImage(el,{format:"png",width:w,height:h,scale:2})}
  finally{Plotly.purge(el);el.remove()}}
 async function exportPdf(openTab){
  if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
