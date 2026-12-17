@@ -111,7 +111,7 @@ $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
 function logout(){sessionStorage.removeItem("grv_role");location.reload()}
 const VIEWS=["login","wait","empty","loader","app"];
 function show(id){for(const x of VIEWS)$(x).classList.toggle("hide",x!==id)}
-function applyRole(){const back=ROLE==="back";$("who").textContent=back?"👤 Back Office":"👤 Dirección · solo lectura";$("who").classList.remove("hide");$("btnOut").classList.remove("hide");$("btnLoad").classList.toggle("hide",!back);$("btnPub").classList.toggle("hide",!back)}
+function applyRole(){const back=ROLE==="back";$("who").textContent=back?"👤 Back Office":"👤 Dirección · solo lectura";$("who").classList.remove("hide");$("btnOut").classList.remove("hide");$("btnLoad").classList.toggle("hide",!back);document.querySelectorAll('#tabs button[data-k="cal"]').forEach(b=>b.classList.toggle("hide",!back));if(!back&&TAB==="cal")TAB="res";$("btnPub").classList.toggle("hide",!back)}
 async function start(){applyRole();show("wait");const [saved]=await Promise.all([Store.load(),Plan.load()]);
  if(saved){useData(saved.rows,saved.quality);return}
  if(ROLE==="back"){$("cancelLoad").classList.add("hide");show("loader")}else show("empty")}
@@ -330,6 +330,7 @@ function renderTab(){
  const d=filt(),min=+$("fMin").value||30,V=$("view"),T=tot(d),mm=monthly(d),m=series(d),L=mm[mm.length-1]||{},u=UN(),Gu=GU(),Gw=GW(),GuC=Gu[0].toUpperCase()+Gu.slice(1);
  const warn=rateOK()?"":`<div class="ins a">⚠️ Con el filtro de estado los porcentajes de cancelación no son calculables (se excluye parte de la población).</div>`;
  const unitNote=`<span class="pill">Conteo por ${u}${u==="clientes"?" (Vodafone: columna CLIENTE = 1 · Lowi: CL UNICOS = 1)":""}</span>`;
+ if(TAB==="cal"&&ROLE!=="back")TAB="res";
  if(TAB==="obj"){renderPlan(V);return}
  if(!d.length&&TAB!=="cal"&&TAB!=="cmp"){V.innerHTML="<div class='card'>Sin datos con los filtros seleccionados.</div>";return}
  const x=m.map(r=>bs(r.p)),one=m.length<2?`Se necesita más de un ${Gu} en el rango para comparar.`:null,noRate="No calculable con el filtro de estado.";
