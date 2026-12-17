@@ -83,6 +83,7 @@ td{padding:5px 8px;border-bottom:1px solid #eee}.tw{max-height:520px;overflow:au
 <div id="app" class="wrap hide">
   <div class="bar" id="fbar"><button class="mob" onclick="$('fbar').classList.toggle('open');this.textContent=$('fbar').classList.contains('open')?'🔎 Ocultar filtros ▴':'🔎 Filtros ▾'">🔎 Filtros ▾</button>
     <div><label>Contar por</label><select id="fUnidad"><option value="k">Clientes (CLIENTE / CL UNICOS)</option><option value="n">Líneas de producto</option></select></div>
+    <div><label>Estado de cada venta</label><select id="fModo" title="Como el Excel: estado y CLIENTE en la hoja de su mes (BASE OCTUBRE para octubre). Actualizado: si la línea aparece después en otra hoja con otro estado, se usa el más reciente."><option value="hoja">Como el Excel (hoja de su mes)</option><option value="ultimo">Actualizado (último estado conocido)</option></select></div>
     <div><label>Línea de negocio</label><select id="fLinea"></select></div>
     <div><label>Desde</label><select id="fDesde"></select></div>
     <div><label>Hasta</label><select id="fHasta"></select></div>
@@ -133,12 +134,14 @@ function showApp(){show("app");render()}
 // En la página publicada en Claude: base de datos compartida (Dirección la lee). En otros sitios: este navegador (localStorage).
 const ESTS=["ABIERTA","CERRADA","CANCELADA"],CHUNK=1500;let STORE_SRC="";
 function encode(rows,quality){const D={lin:[],ag:[],mo:[]},I={lin:{},ag:{},mo:{}},ix=(k,v)=>{if(v==null)return -1;if(!(v in I[k])){I[k][v]=D[k].length;D[k].push(v)}return I[k][v]};
- const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot),r.dt||0],k=t.join("|");let a=g.get(k);if(!a){a=[...t,0,0];g.set(k,a)}a[6]+=r.n;a[7]+=r.k}
+ const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot),r.dt||0,r.est0==null?-1:ESTS.indexOf(r.est0),ix("mo",r.mot0)],k=t.join("|");let a=g.get(k);if(!a){a=[...t,0,0,0,0];g.set(k,a)}a[8]+=r.n;a[9]+=r.k;a[10]+=r.n0||0;a[11]+=r.k0||0}
  const arr=[...g.values()],parts=[];for(let i=0;i<arr.length;i+=CHUNK)parts.push(JSON.stringify(arr.slice(i,i+CHUNK)));
- return{meta:{v:3,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
-function decode(meta,parts){if(!meta||![2,3].includes(meta.v)||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
+ return{meta:{v:4,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
+function decode(meta,parts){if(!meta||![2,3,4].includes(meta.v)||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
  for(const p of parts)for(const a of JSON.parse(p)){if(!Array.isArray(a)||a.length<7)continue;const e=ESTS[a[3]];const per=+a[0];if(!e||!(per>200000&&per<300000))continue;
-  const v3=meta.v===3,dt=v3?(+a[5]||0):0,o=v3?1:0;rows.push({p:per,lin:s(D.lin,a[1])||"SIN LINEA",ag:s(D.ag,a[2])||"SIN AGENTE",est:e,mot:s(D.mo,a[4]),dt:dt>20000000&&dt<30000000?dt:0,n:Math.max(0,+a[5+o]||0),k:Math.max(0,+a[6+o]||0)})}
+  const v=meta.v,dt=v>=3?(+a[5]||0):0,o=v===4?3:v===3?1:0,nn=x=>Math.max(0,+x||0);
+  const r={p:per,lin:s(D.lin,a[1])||"SIN LINEA",ag:s(D.ag,a[2])||"SIN AGENTE",est:e,mot:s(D.mo,a[4]),dt:dt>20000000&&dt<30000000?dt:0,n:nn(a[5+o]),k:nn(a[6+o])};
+  if(v===4){r.est0=ESTS[a[6]]||null;r.mot0=s(D.mo,a[7]);r.n0=nn(a[10]);r.k0=nn(a[11])}else{r.est0=e;r.mot0=r.mot;r.n0=r.n;r.k0=r.k}rows.push(r)}
  const q=meta.quality||{};return{rows,quality:{files:(q.files||[]).map(String),ignored:(q.ignored||[]).map(String),sheets:(q.sheets||[]).map(x=>(x||[]).map(String)),read:+q.read||0,used:+q.used||0,usedK:+q.usedK||0,carry:+q.carry||0,noCli:(q.noCli||[]).map(String),loaded:new Date(q.loaded||Date.now())}}}
 const Store={
  async load(){const db=await cap("db");
@@ -213,8 +216,9 @@ async function readFiles(fl){
  }
  // Deduplicación: ocurrencia dentro de la hoja + mismo mes → conservar hoja más reciente
  const occ={};for(const r of rows){const k=r.src+"|"+r.key+"|"+r.p;occ[k]=(occ[k]||0)+1;r.occ=occ[k]}
- rows.sort((a,b)=>a.order-b.order);const keep=new Map();for(const r of rows)keep.set(r.key+"|"+r.p+"|"+r.occ,r);
- const out=[...keep.values()];
+ rows.sort((a,b)=>a.order-b.order);const keep=new Map(),own=new Map();for(const r of rows){const kk=r.key+"|"+r.p+"|"+r.occ;keep.set(kk,r);if(r.order===r.p)own.set(kk,r)}
+ // Para cada línea: estado más reciente (est/mot/k) y estado en la hoja de su propio mes (est0/mot0/n0/k0), como lo cuenta el Excel
+ const out=[...keep.entries()].map(([kk,r])=>{const o=own.get(kk);return{...r,est0:o?o.est:null,mot0:o?o.mot:null,n0:o?1:0,k0:o?o.k:0}});
  QUALITY={files:files.map(f=>f.name),ignored,sheets:sheetsInfo,read:rows.length,used:out.length,usedK:out.reduce((s,r)=>s+r.k,0),carry:rows.length-out.length,noCli,loaded:new Date().toISOString()};
  return out;
 }
@@ -241,13 +245,16 @@ function useData(rows,quality){RAW=rows;QUALITY=quality;
  opts("fLinea",[...new Set(RAW.map(r=>r.lin))].sort(),"Todas");opts("fAgente",[...new Set(RAW.map(r=>r.ag))].sort(),"Todos");
  const mc={};RAW.forEach(r=>{if(r.mot)mc[r.mot]=(mc[r.mot]||0)+r.n});MOTORD=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);opts("fMotivo",MOTORD,"Todos",pretty);
  const wk=[...new Set(RAW.filter(r=>r.dt).map(r=>weekOf(r.dt)))].sort().reverse();opts("fSemana",wk,"Todas",bl_w);
- for(const id of ["fUnidad","fLinea","fDesde","fHasta","fSemana","fGran","fAgente","fMotivo","fEstado","fMin"])$(id).onchange=render;
+ for(const id of ["fModo","fUnidad","fLinea","fDesde","fHasta","fSemana","fGran","fAgente","fMotivo","fEstado","fMin"])$(id).onchange=render;
  const Q=QUALITY;$("sub").textContent=`${fi(Q.usedK)} clientes · ${fi(Q.used)} líneas · ${Q.files.length} archivos · datos del ${Q.loaded.toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}${STORE_SRC?" · guardado en "+STORE_SRC:""}`;
  CMP=null;show("app");render()}
 // filt(true) ignora el rango Desde/Hasta (para la comparativa mensual)
+// Modo de estado: "hoja" = como el Excel (estado y CLIENTE de la hoja del mes de gestión); "ultimo" = estado más reciente en hojas posteriores
+const MODE=()=>$("fModo").value;
+function view(r,U){if(MODE()==="hoja"){const w=U==="k"?r.k0:r.n0;return{...r,est:r.est0||r.est,mot:r.mot0,n:r.n0,k:r.k0,w}}return{...r,w:r[U]}}
 function filt(allPeriods){const v=id=>$(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo"),U=v("fUnidad"),wk=+v("fSemana"),we=wk?addDays(wk,6):0;
- return RAW.filter(r=>(allPeriods||(wk?(r.dt>=wk&&r.dt<=we):(r.p>=d&&r.p<=h)))&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado"))&&r[U]>0)
-  .map(r=>({...r,w:r[U],c:r.est==="CANCELADA"&&(!mot||r.mot===mot)?r[U]:0}))}
+ return RAW.map(r=>view(r,U)).filter(r=>(allPeriods||(wk?(r.dt>=wk&&r.dt<=we):(r.p>=d&&r.p<=h)))&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado"))&&r.w>0)
+  .map(r=>({...r,c:r.est==="CANCELADA"&&(!mot||r.mot===mot)?r.w:0}))}
 const rateOK=()=>!$("fEstado").value;
 function tot(d){let g=0,r=0,c=0,a=0;for(const x of d){g+=x.w;if(x.est==="CERRADA")r+=x.w;c+=x.c;if(x.est==="ABIERTA")a+=x.w}return{g,r,c,a,t:g?c/g*100:NaN,tf:r+c?c/(r+c)*100:NaN}}
 // ---- Fechas: día / semana (lunes) / mes ----
@@ -360,7 +367,7 @@ function renderTab(){
  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.k===TAB));
  const d=filt(),min=+$("fMin").value||30,V=$("view"),T=tot(d),mm=monthly(d),m=series(d),L=mm[mm.length-1]||{},u=UN(),Gu=GU(),Gw=GW(),GuC=Gu[0].toUpperCase()+Gu.slice(1);
  const warn=rateOK()?"":`<div class="ins a">⚠️ Con el filtro de estado los porcentajes de cancelación no son calculables (se excluye parte de la población).</div>`;
- const unitNote=`<span class="pill">Conteo por ${u}${u==="clientes"?" (Vodafone: columna CLIENTE = 1 · Lowi: CL UNICOS = 1)":""}</span>`;
+ const unitNote=`<span class="pill">Conteo por ${u}${u==="clientes"?" (Vodafone: columna CLIENTE = 1 · Lowi: CL UNICOS = 1)":""} · estado ${MODE()==="hoja"?"como el Excel (hoja de su mes)":"actualizado (último conocido)"}</span>`;
  if(TAB==="cal"&&ROLE!=="back")TAB="res";
  if(TAB==="obj"){renderPlan(V);return}
  if(!d.length&&TAB!=="cal"&&TAB!=="cmp"){V.innerHTML="<div class='card'>Sin datos con los filtros seleccionados.</div>";return}
@@ -480,7 +487,7 @@ const Plan={
 const fmtK=(k,v)=>v==null||isNaN(v)?"n/d":KPIS[k].pct?fp(v):fi(v);
 const monthsTo=(a,b)=>{const o=[];let p=a;while(p<=b&&o.length<60){o.push(p);p=p%100===12?(Math.floor(p/100)+1)*100+1:p+1}return o};
 const curMonth=()=>{const n=new Date();return n.getFullYear()*100+n.getMonth()+1};
-function objCalc(o){const rows=RAW.filter(r=>(!o.lin||r.lin===o.lin)&&r[o.u]>0).map(r=>({...r,w:r[o.u],c:r.est==="CANCELADA"?r[o.u]:0}));
+function objCalc(o){const rows=RAW.map(r=>view(r,o.u)).filter(r=>(!o.lin||r.lin===o.lin)&&r.w>0).map(r=>({...r,c:r.est==="CANCELADA"?r.w:0}));
  const ms=monthly(rows),K=KPIS[o.kpi],val=p=>{const z=ms.find(x=>x.p===p);return z?K.f(z):NaN};
  const done=ms.filter(x=>x.p<curMonth()),last=(done.length?done:ms)[(done.length?done:ms).length-1];
  const b=val(o.base),a=last?K.f(last):NaN,mt=o.meta,gap=K.low?b-mt:mt-b,adv=K.low?b-a:a-b,prog=gap?adv/gap*100:NaN;
