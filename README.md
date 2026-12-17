@@ -183,3 +183,7 @@ Desarrollo local → pytest → git commit → git push → GitHub (CI) → Stre
 - No se versionan Excel, CSV, `.env`, `secrets.toml` ni logs.
 - Las tablas exportadas son agregadas: no incluyen DNI, teléfonos ni nombres de clientes.
 - Credenciales solo por variables de entorno / secrets.
+
+## Dashboard web (sin instalar nada)
+
+`docs/index.html`: dashboard HTML con usuario y contraseña. Los Excel se cargan en el navegador y se procesan allí: no se suben a ningún servidor ni a GitHub. Para cambiar las credenciales, reemplaza `CRED_HASHES` por el SHA-256 de `usuario:contraseña`.
