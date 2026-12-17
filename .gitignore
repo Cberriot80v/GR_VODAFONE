@@ -55,3 +55,4 @@ env/
 Thumbs.db
 desktop.ini
 ~$*
+!docs/index.html
