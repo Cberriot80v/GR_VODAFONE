@@ -1,0 +1,52 @@
+# --- Datos confidenciales: NUNCA subir ---
+*.xlsx
+*.xls
+*.xlsm
+*.xlsb
+*.csv
+*.parquet
+*.pkl
+data/*
+!data/.gitkeep
+
+# --- Credenciales y secretos ---
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+credentials*.json
+service_account*.json
+
+# --- Logs y temporales ---
+logs/*
+!logs/.gitkeep
+*.log
+tmp/
+.cache/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# --- Entornos virtuales ---
+.venv/
+venv/
+env/
+
+# --- IDE / SO ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
