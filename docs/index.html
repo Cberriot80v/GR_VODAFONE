@@ -75,6 +75,8 @@ td{padding:5px 8px;border-bottom:1px solid #eee}.tw{max-height:520px;overflow:au
     <div><label>Línea de negocio</label><select id="fLinea"></select></div>
     <div><label>Desde</label><select id="fDesde"></select></div>
     <div><label>Hasta</label><select id="fHasta"></select></div>
+    <div><label>Semana</label><select id="fSemana"></select></div>
+    <div><label>Ver evolutivo por</label><select id="fGran"><option value="m">Mes</option><option value="w">Semana</option><option value="d">Día</option></select></div>
     <div><label>Agente</label><select id="fAgente"></select></div>
     <div><label>Motivo</label><select id="fMotivo"></select></div>
     <div><label>Estado de gestión</label><select id="fEstado"><option value="">Todos</option><option>CERRADA</option><option>CANCELADA</option><option>ABIERTA</option></select></div>
@@ -110,7 +112,7 @@ function logout(){sessionStorage.removeItem("grv_role");location.reload()}
 const VIEWS=["login","wait","empty","loader","app"];
 function show(id){for(const x of VIEWS)$(x).classList.toggle("hide",x!==id)}
 function applyRole(){const back=ROLE==="back";$("who").textContent=back?"👤 Back Office":"👤 Dirección · solo lectura";$("who").classList.remove("hide");$("btnOut").classList.remove("hide");$("btnLoad").classList.toggle("hide",!back);$("btnPub").classList.toggle("hide",!back)}
-async function start(){applyRole();show("wait");const saved=await Store.load();
+async function start(){applyRole();show("wait");const [saved]=await Promise.all([Store.load(),Plan.load()]);
  if(saved){useData(saved.rows,saved.quality);return}
  if(ROLE==="back"){$("cancelLoad").classList.add("hide");show("loader")}else show("empty")}
 function openLoader(){if(ROLE!=="back")return;$("files").value="";$("status").textContent="";$("cancelLoad").classList.toggle("hide",!RAW.length);show("loader")}
@@ -120,12 +122,12 @@ function showApp(){show("app");render()}
 // En la página publicada en Claude: base de datos compartida (Dirección la lee). En otros sitios: este navegador (localStorage).
 const ESTS=["ABIERTA","CERRADA","CANCELADA"],CHUNK=1500;let STORE_SRC="";
 function encode(rows,quality){const D={lin:[],ag:[],mo:[]},I={lin:{},ag:{},mo:{}},ix=(k,v)=>{if(v==null)return -1;if(!(v in I[k])){I[k][v]=D[k].length;D[k].push(v)}return I[k][v]};
- const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot)],k=t.join("|");let a=g.get(k);if(!a){a=[...t,0,0];g.set(k,a)}a[5]+=r.n;a[6]+=r.k}
+ const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot),r.dt||0],k=t.join("|");let a=g.get(k);if(!a){a=[...t,0,0];g.set(k,a)}a[6]+=r.n;a[7]+=r.k}
  const arr=[...g.values()],parts=[];for(let i=0;i<arr.length;i+=CHUNK)parts.push(JSON.stringify(arr.slice(i,i+CHUNK)));
- return{meta:{v:2,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
-function decode(meta,parts){if(!meta||meta.v!==2||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
+ return{meta:{v:3,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
+function decode(meta,parts){if(!meta||![2,3].includes(meta.v)||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
  for(const p of parts)for(const a of JSON.parse(p)){if(!Array.isArray(a)||a.length<7)continue;const e=ESTS[a[3]];const per=+a[0];if(!e||!(per>200000&&per<300000))continue;
-  rows.push({p:per,lin:s(D.lin,a[1])||"SIN LINEA",ag:s(D.ag,a[2])||"SIN AGENTE",est:e,mot:s(D.mo,a[4]),n:Math.max(0,+a[5]||0),k:Math.max(0,+a[6]||0)})}
+  const v3=meta.v===3,dt=v3?(+a[5]||0):0,o=v3?1:0;rows.push({p:per,lin:s(D.lin,a[1])||"SIN LINEA",ag:s(D.ag,a[2])||"SIN AGENTE",est:e,mot:s(D.mo,a[4]),dt:dt>20000000&&dt<30000000?dt:0,n:Math.max(0,+a[5+o]||0),k:Math.max(0,+a[6+o]||0)})}
  const q=meta.quality||{};return{rows,quality:{files:(q.files||[]).map(String),ignored:(q.ignored||[]).map(String),sheets:(q.sheets||[]).map(x=>(x||[]).map(String)),read:+q.read||0,used:+q.used||0,usedK:+q.usedK||0,carry:+q.carry||0,noCli:(q.noCli||[]).map(String),loaded:new Date(q.loaded||Date.now())}}}
 const Store={
  async load(){const db=await cap("db");
@@ -159,6 +161,13 @@ const SCHEMAS=[
  {name:"VODAFONE",req:["MUESTRA BO","ESTADO OT","AGENTE DE VENTA","Id. Orden"],cli:"CLIENTE",m:{mes:"MUESTRA BO",camp:"CAMPAÑA",ag:"AGENTE DE VENTA",est:"ESTADO OT",mot:"MOTIVO CANCELACION",fv:"FECHA VENTA"},key:["Id. Orden","LINEA A PORTAR","PRODUCTO","TIPO DE LINEA"]},
  {name:"LOWI",req:["MES","ESTADO","ASESOR","ID SUSCRIPCION"],cli:"CL UNICOS",m:{mes:"MES",camp:"PIL/LOW",ag:"ASESOR",est:"ESTADO",mot:"MOTIVO",fv:"FECHA"},key:["ID COMPRA","ID SUSCRIPCION","NUMERO SIM","PRODUCTO"]}];
 function fileDate(n){const m=[...n.matchAll(/(\d{2})(\d{2})(20\d{2})/g)];if(!m.length)return 0;const x=m[m.length-1];return +x[3]*10000+ +x[2]*100+ +x[1]}
+// Fecha a número AAAAMMDD sin depender de la zona horaria (serial Excel, Date o texto dd/mm/aaaa)
+function ymdOf(v,hint){const n=ymdRaw(v,hint),mo=Math.floor(n/100)%100,da=n%100;return n&&mo>=1&&mo<=12&&da>=1&&da<=31?n:0}
+function ymdRaw(v,hint){if(v==null||v==="")return 0;
+ if(typeof v==="number"){if(v<20000||v>80000)return 0;const o=XLSX.SSF.parse_date_code(v);return o?o.y*10000+o.m*100+o.d:0}
+ if(v instanceof Date&&!isNaN(v))return v.getFullYear()*10000+(v.getMonth()+1)*100+v.getDate();
+ const t=String(v).trim();let a=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(a){let yy=+a[3],da=+a[1],mo=+a[2];if(yy<100)yy+=2000;if((mo>12&&da<=12)||(hint&&mo!==hint&&da===hint))[da,mo]=[mo,da];return yy*10000+mo*100+da}
+ a=t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(a){let mo=+a[2],da=+a[3];if(mo>12&&da<=12)[mo,da]=[da,mo];return +a[1]*10000+mo*100+da}return 0}
 const family=n=>n.replace(/\.[^.]+$/,"").replace(/(\d{2})(\d{2})(20\d{2})/g,"").replace(/[\s_\-]+/g," ").trim().toUpperCase();
 
 let RAW=[],QUALITY={};
@@ -169,7 +178,7 @@ async function readFiles(fl){
  let rows=[],sheetsInfo=[],noCli=[];
  for(const f of files){
   st.textContent=`Leyendo ${f.name}…`;await wait(30);
-  const wb=XLSX.read(await f.arrayBuffer(),{type:"array",cellDates:true,dense:true});
+  const wb=XLSX.read(await f.arrayBuffer(),{type:"array",cellDates:false,dense:true});
   wb.SheetNames.forEach((sn,pos)=>{
    const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null,blankrows:false});
    let sch=null,hi=-1;
@@ -182,12 +191,12 @@ async function readFiles(fl){
    for(let i=hi+1;i<aoa.length;i++){const r=aoa[i];if(!r||sch.req.every(c=>g(r,c)==null))continue;
     const est=clean(g(r,sch.m.est));if(!ESTS.includes(est))continue;
     const m=monthFrom(g(r,sch.m.mes));if(!m)continue;
-    let fv=g(r,sch.m.fv);fv=fv instanceof Date?fv:null;let y=fv?fv.getFullYear():(+yr||2026);
-    if(fv&&m===1&&fv.getMonth()===11)y++;if(fv&&m===12&&fv.getMonth()===0)y--;
+    const dt=ymdOf(g(r,sch.m.fv),m);const fy=dt?Math.floor(dt/10000):0,fm=dt?Math.floor(dt/100)%100:0;let y=fy||(+yr||2026);
+    if(dt&&m===1&&fm===12)y++;if(dt&&m===12&&fm===1)y--;
     const camp=clean(g(r,sch.m.camp));const cli=parseFloat(String(g(r,sch.cli)??"").replace(",","."))>0?1:0;
     let mot=est==="CANCELADA"?(clean(g(r,sch.m.mot))||"SIN MOTIVO INFORMADO"):null;if(mot&&EQUIV[mot])mot=EQUIV[mot];
     rows.push({p:y*100+m,lin:sch.name==="LOWI"?"LOWI":((camp||"").includes("CARTERA")?"VODAFONE CARTERA":"VODAFONE PARTICULARES"),
-     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
+     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,dt,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
    sheetsInfo.push([f.name,sn,sch.name,hasCli?"sí":"NO",n,k]);
   });
  }
@@ -220,15 +229,30 @@ function useData(rows,quality){RAW=rows;QUALITY=quality;
  $("fDesde").value=per[0];$("fHasta").value=per[per.length-1];
  opts("fLinea",[...new Set(RAW.map(r=>r.lin))].sort(),"Todas");opts("fAgente",[...new Set(RAW.map(r=>r.ag))].sort(),"Todos");
  const mc={};RAW.forEach(r=>{if(r.mot)mc[r.mot]=(mc[r.mot]||0)+r.n});MOTORD=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);opts("fMotivo",MOTORD,"Todos",pretty);
- for(const id of ["fUnidad","fLinea","fDesde","fHasta","fAgente","fMotivo","fEstado","fMin"])$(id).onchange=render;
+ const wk=[...new Set(RAW.filter(r=>r.dt).map(r=>weekOf(r.dt)))].sort().reverse();opts("fSemana",wk,"Todas",bl_w);
+ for(const id of ["fUnidad","fLinea","fDesde","fHasta","fSemana","fGran","fAgente","fMotivo","fEstado","fMin"])$(id).onchange=render;
  const Q=QUALITY;$("sub").textContent=`${fi(Q.usedK)} clientes · ${fi(Q.used)} líneas · ${Q.files.length} archivos · datos del ${Q.loaded.toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})}${STORE_SRC?" · guardado en "+STORE_SRC:""}`;
  CMP=null;show("app");render()}
 // filt(true) ignora el rango Desde/Hasta (para la comparativa mensual)
-function filt(allPeriods){const v=id=>$(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo"),U=v("fUnidad");
- return RAW.filter(r=>(allPeriods||(r.p>=d&&r.p<=h))&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado"))&&r[U]>0)
+function filt(allPeriods){const v=id=>$(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo"),U=v("fUnidad"),wk=+v("fSemana"),we=wk?addDays(wk,6):0;
+ return RAW.filter(r=>(allPeriods||(wk?(r.dt>=wk&&r.dt<=we):(r.p>=d&&r.p<=h)))&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado"))&&r[U]>0)
   .map(r=>({...r,w:r[U],c:r.est==="CANCELADA"&&(!mot||r.mot===mot)?r[U]:0}))}
 const rateOK=()=>!$("fEstado").value;
 function tot(d){let g=0,r=0,c=0,a=0;for(const x of d){g+=x.w;if(x.est==="CERRADA")r+=x.w;c+=x.c;if(x.est==="ABIERTA")a+=x.w}return{g,r,c,a,t:g?c/g*100:NaN,tf:r+c?c/(r+c)*100:NaN}}
+// ---- Fechas: día / semana (lunes) / mes ----
+const DIAS=["dom","lun","mar","mié","jue","vie","sáb"];
+const ymdD=n=>new Date(Date.UTC(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100)),Dymd=d=>d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate();
+const addDays=(n,k)=>{const d=ymdD(n);d.setUTCDate(d.getUTCDate()+k);return Dymd(d)};
+const weekOf=n=>{const d=ymdD(n);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return Dymd(d)};
+const dm=n=>String(n%100).padStart(2,"0")+"/"+String(Math.floor(n/100)%100).padStart(2,"0");
+const bl_w=n=>"Semana del "+dm(n)+" al "+dm(addDays(n,6))+"/"+Math.floor(addDays(n,6)/10000);
+const GRAN=()=>$("fGran").value;
+const GU=()=>({m:"mes",w:"semana",d:"día"})[GRAN()],GW=()=>({m:"mensual",w:"semanal",d:"diario"})[GRAN()];
+const bkey=x=>GRAN()==="m"?x.p:!x.dt?null:GRAN()==="d"?x.dt:weekOf(x.dt);
+const bs=p=>GRAN()==="m"?ps(p):dm(p);
+const bl=p=>GRAN()==="m"?pl(p):GRAN()==="d"?DIAS[ymdD(p).getUTCDay()]+" "+dm(p)+"/"+Math.floor(p/10000):bl_w(p);
+function series(d,kf){kf=kf||bkey;const by={};for(const x of d){const k=kf(x);if(k==null)continue;(by[k]=by[k]||[]).push(x)}
+ const ks=Object.keys(by).map(Number).sort((a,b)=>a-b);let prev=null;return ks.map(p=>{const t=tot(by[p]);const o={p,...t,vc:prev&&prev.c?(t.c-prev.c)/prev.c*100:NaN,vr:prev&&prev.r?(t.r-prev.r)/prev.r*100:NaN,vt:prev?t.t-prev.t:NaN,dr:prev?t.r-prev.r:NaN};prev=t;return o})}
 function monthly(d){const by={};for(const x of d)(by[x.p]=by[x.p]||[]).push(x);
  const ks=Object.keys(by).map(Number).sort();let prev=null;return ks.map(p=>{const t=tot(by[p]);const o={p,...t,vc:prev&&prev.c?(t.c-prev.c)/prev.c*100:NaN,vr:prev&&prev.r?(t.r-prev.r)/prev.r*100:NaN,vt:prev?t.t-prev.t:NaN,dr:prev?t.r-prev.r:NaN};prev=t;return o})}
 function agents(d,min){const by={};for(const x of d){const a=by[x.ag]=by[x.ag]||{ag:x.ag,g:0,r:0,c:0,byP:{},gP:{}};a.g+=x.w;a.gP[x.p]=(a.gP[x.p]||0)+x.w;if(x.est==="CERRADA")a.r+=x.w;if(x.c){a.c+=x.c;a.byP[x.p]=(a.byP[x.p]||0)+x.c}}
@@ -238,7 +262,7 @@ function motives(d){const c={};let n=0;for(const x of d)if(x.c){c[x.mot]=(c[x.mo
 function byKey(d,f){const o={};for(const x of d)(o[f(x)]=o[f(x)]||[]).push(x);return o}
 
 // ===================== Render =====================
-const TABS=[["res","📌 Resumen ejecutivo"],["cmp","📅 Comparativa mensual"],["mot","❌ Motivos (3 meses)"],["ins","🛠️ Instalaciones"],["can","📉 Cancelaciones"],["age","🏅 Ranking agentes"],["cua","🔬 Análisis cuantitativo"],["cal","✅ Calidad de datos"]];
+const TABS=[["res","📌 Resumen ejecutivo"],["obj","🎯 Objetivos y plan de acción"],["cmp","📅 Comparativa mensual"],["mot","❌ Motivos (3 meses)"],["ins","🛠️ Instalaciones"],["can","📉 Cancelaciones"],["age","🏅 Ranking agentes"],["cua","🔬 Análisis cuantitativo"],["inf","📄 Informe"],["cal","✅ Calidad de datos"]];
 let TAB="res",CMP=null;$("tabs").innerHTML=TABS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join("");
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{TAB=b.dataset.k;render()});
 const kpi=(l,v,x="",g=false,s=false)=>`<div class="kpi ${g?"g":""}"><div class="l">${l}</div><div class="v ${s?"s":""}">${v}</div><div class="x">${x}</div></div>`;
@@ -249,8 +273,8 @@ function addLabels(data,lay){const pct=!!((lay.yaxis||{}).ticksuffix==="%"||(lay
  const f=v=>v==null||isNaN(v)?"":pct?fp(v):fi(v);
  return data.map(t=>{if(t.text&&t.text.some&&t.text.some(Boolean))return t;
   if(t.type==="pie")return{...t,textinfo:"percent",textposition:"inside",insidetextorientation:"horizontal"};
-  if(t.type==="bar"){const vals=t.orientation==="h"?t.x:t.y;return{...t,text:vals.map(v=>stack&&pct&&v<4?"":v?f(v):""),textposition:stack?"inside":"outside",textfont:{size:10},cliponaxis:false,insidetextanchor:"middle"}}
-  if((t.mode||"").includes("lines")&&t.y&&t.y.length<=24&&!t.fill)return{...t,mode:t.mode.includes("text")?t.mode:t.mode+"+text",text:t.y.map(f),textposition:"top center",textfont:{size:10,color:(t.line&&t.line.color)||"#25282B"},cliponaxis:false};
+  if(t.type==="bar"){const vals=t.orientation==="h"?t.x:t.y;if(vals.length>31)return t;return{...t,text:vals.map(v=>stack&&pct&&v<4?"":v?f(v):""),textposition:stack?"inside":"outside",textfont:{size:10},cliponaxis:false,insidetextanchor:"middle"}}
+  if((t.mode||"").includes("lines")&&t.y&&t.y.length<=31&&!t.fill)return{...t,mode:t.mode.includes("text")?t.mode:t.mode+"+text",text:t.y.map(f),textposition:"top center",textfont:{size:10,color:(t.line&&t.line.color)||"#25282B"},cliponaxis:false};
   return t})}
 function hasData(data){return data.some(t=>(t.values||t.y||t.x||[]).some((v,i)=>{const val=t.orientation==="h"?t.x[i]:(t.values||t.y||[])[i];return val!=null&&!Number.isNaN(+val)&&+val!==0}))}
 function plot(id,data,lay,emptyMsg){const el=$(id);if(!el)return;const title=(lay&&lay.title)||"";
@@ -299,27 +323,30 @@ function compare(d,A,B,min){const dA=d.filter(x=>x.p===A),dB=d.filter(x=>x.p===B
   const best=ags.filter(x=>x.ok).sort((x,y)=>x.dt-y.dt)[0];if(best&&best.dt<0&&rateOK())con.push(["positivo",`El agente que más mejora es ${best.ag}: ${fp(best.a.t)} → ${fp(best.b.t)}.`])}
  return{tA,tB,lines,mots,ags,con}}
 
-function render(){
+function render(){if(!RAW.length)return;renderTab();const V=$("view");V.insertAdjacentHTML("afterbegin",guideHTML(TAB))}
+function renderTab(){
  if(!RAW.length)return;
  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.k===TAB));
- const d=filt(),min=+$("fMin").value||30,V=$("view"),T=tot(d),m=monthly(d),L=m[m.length-1]||{},u=UN();
+ const d=filt(),min=+$("fMin").value||30,V=$("view"),T=tot(d),mm=monthly(d),m=series(d),L=mm[mm.length-1]||{},u=UN(),Gu=GU(),Gw=GW(),GuC=Gu[0].toUpperCase()+Gu.slice(1);
  const warn=rateOK()?"":`<div class="ins a">⚠️ Con el filtro de estado los porcentajes de cancelación no son calculables (se excluye parte de la población).</div>`;
  const unitNote=`<span class="pill">Conteo por ${u}${u==="clientes"?" (Vodafone: columna CLIENTE = 1 · Lowi: CL UNICOS = 1)":""}</span>`;
+ if(TAB==="obj"){renderPlan(V);return}
  if(!d.length&&TAB!=="cal"&&TAB!=="cmp"){V.innerHTML="<div class='card'>Sin datos con los filtros seleccionados.</div>";return}
- const x=m.map(r=>ps(r.p)),one=m.length<2?"Se necesita más de un mes en el rango para comparar.":null,noRate="No calculable con el filtro de estado.";
+ const x=m.map(r=>bs(r.p)),one=m.length<2?`Se necesita más de un ${Gu} en el rango para comparar.`:null,noRate="No calculable con el filtro de estado.";
+ if(TAB==="inf"){renderInforme(V,d,min);return}
  if(TAB==="res"){const mo=motives(d),ag=agents(d,min),topC=[...ag].sort((a,b)=>b.c-a.c)[0],topR=ag.filter(a=>a.ok).sort((a,b)=>b.t-a.t)[0];
   const lin=Object.entries(byKey(d,r=>r.lin)).map(([l,v])=>({l,...tot(v)})).sort((a,b)=>b.g-a.g);
-  V.innerHTML=warn+`<p class="note">${unitNote}</p><div class="grid">${kpi("Gestionadas ("+u+")",fi(T.g),"Pendientes: "+fi(T.a),true)}${kpi("Instalaciones realizadas",fi(T.r),`${pl(L.p)}: ${fi(L.r)} ${delta(L.vr,true)}`,true)}${kpi("Cancelaciones",fi(T.c),`${pl(L.p)}: ${fi(L.c)} ${delta(L.vc,false)}`)}${kpi("% cancelación global",rateOK()?fp(T.t):"No calculable",`S/ finalizadas: ${fp(T.tf)} · últ. mes ${delta(L.vt,false," p.p.")}`)}</div>
+  V.innerHTML=warn+`<p class="note">${unitNote}</p><h3 style="margin-top:4px">Lectura rápida</h3>${ins(quickRead(d))}<div class="grid">${kpi("Gestionadas ("+u+")",fi(T.g),"Pendientes: "+fi(T.a),true)}${kpi("Instalaciones realizadas",fi(T.r),`${pl(L.p)}: ${fi(L.r)} ${delta(L.vr,true)}`,true)}${kpi("Cancelaciones",fi(T.c),`${pl(L.p)}: ${fi(L.c)} ${delta(L.vc,false)}`)}${kpi("% cancelación global",rateOK()?fp(T.t):"No calculable",`S/ finalizadas: ${fp(T.tf)} · últ. mes ${delta(L.vt,false," p.p.")}`)}</div>
   <div class="grid">${kpi("Principal motivo",mo[0]?esc(pretty(mo[0].m)):"—",mo[0]?`${fi(mo[0].v)} · ${fp(mo[0].pct)}`:"",false,true)}${kpi("Agente con más cancelaciones",topC?esc(topC.ag):"—",topC?`${fi(topC.c)} de ${fi(topC.g)} (${fp(topC.t)})`:"",false,true)}${kpi("Agente con mayor % cancelación",topR&&rateOK()?esc(topR.ag):"—",topR?`${fp(topR.t)} (${fi(topR.c)}/${fi(topR.g)}) · mín. ${min}`:`Ningún agente con ≥ ${min} ${u}`,false,true)}</div>
   <div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div>
   <div class="half"><div class="card" id="c3"></div><div class="card" id="c4"></div></div>
-  <h3>Comparativa mes a mes</h3><div class="card">${table(["Mes","Gestionadas","Realizadas","Var. realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa (p.p.)","Tendencia canc."],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fs(r.dr),fi(r.c),isNaN(r.vc)?"—":fs(r.vc)+"%",fp(r.t),fs(r.vt),trend(r.vc)]))}</div>
+  <h3>Evolutivo ${Gw}</h3><div class="card">${table([GuC,"Gestionadas","Realizadas","Var. realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa (p.p.)","Tendencia canc."],m.map(r=>[bl(r.p),fi(r.g),fi(r.r),fs(r.dr),fi(r.c),isNaN(r.vc)?"—":fs(r.vc)+"%",fp(r.t),fs(r.vt),trend(r.vc)]))}</div>
   <h3>Por línea de negocio</h3><div class="card">${table(["Línea","Gestionadas","Realizadas","Cancelaciones","Pendientes","% cancelación","% s/ finalizadas"],lin.map(r=>[pretty(r.l),fi(r.g),fi(r.r),fi(r.c),fi(r.a),fp(r.t),fp(r.tf)]))}</div>
   <h3>Conclusiones ejecutivas</h3>${ins(conclusions(d,min))}`;
-  plot("c1",[{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Evolución mensual ("+u+")",barmode:"group",height:380});
-  plot("c2",rateOK()?[{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}]:[],{title:"% cancelación mensual (s/ gestionadas)",height:380,showlegend:false,yaxis:{ticksuffix:"%"}},noRate);
+  plot("c1",[{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:`Evolución ${Gw} (${u})`,barmode:"group",height:380});
+  plot("c2",rateOK()?[{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}]:[],{title:`% cancelación ${Gw} (s/ gestionadas)`,height:380,showlegend:false,yaxis:{ticksuffix:"%"}},noRate);
   const LN=Object.keys(LCOL).filter(l=>lin.some(z=>z.l===l));
-  plot("c3",rateOK()?LN.map(l=>{const ml=monthly(d.filter(r=>r.lin===l));return{x:ml.map(r=>ps(r.p)),y:ml.map(r=>r.t),name:pretty(l),mode:"lines+markers",line:{color:LCOL[l],width:2},marker:{size:7}}}):[],{title:"% cancelación por línea de negocio y mes",height:360,yaxis:{ticksuffix:"%"},xaxis:{categoryorder:"array",categoryarray:x}},noRate);
+  plot("c3",rateOK()?LN.map(l=>{const ml=series(d.filter(r=>r.lin===l));return{x:ml.map(r=>bs(r.p)),y:ml.map(r=>r.t),name:pretty(l),mode:"lines+markers",line:{color:LCOL[l],width:2},marker:{size:7}}}):[],{title:`% cancelación por línea de negocio y ${Gu}`,height:360,yaxis:{ticksuffix:"%"},xaxis:{categoryorder:"array",categoryarray:x}},noRate);
   plot("c4",[{type:"bar",orientation:"h",y:mo.slice(0,8).reverse().map(o=>pretty(o.m)),x:mo.slice(0,8).reverse().map(o=>o.v),text:mo.slice(0,8).reverse().map(o=>fp(o.pct)),textposition:"outside",cliponaxis:false,marker:{color:mo.slice(0,8).reverse().map(o=>mcol(o.m))}}],{title:"Principales motivos de cancelación",height:360,showlegend:false,margin:{l:190,r:60,t:70,b:30},xaxis:{type:"linear"},yaxis:{type:"category"}},"No hay cancelaciones con los filtros seleccionados.")}
  if(TAB==="cmp"){const all=filt(true),per=[...new Set(all.map(r=>r.p))].sort();
   if(per.length<2){V.innerHTML="<div class='card'>Se necesitan al menos dos meses con datos para la comparativa.</div>";return}
@@ -343,15 +370,15 @@ function render(){
   plot("c2",[{type:"pie",hole:.55,labels:mo.map(o=>pretty(o.m)),values:mo.map(o=>o.v),marker:{colors:mo.map(o=>mcol(o.m)),line:{color:"#fff",width:2}},sort:false}],{title:"Distribución porcentual",height:420,legend:{orientation:"v"}},nc);
   plot("c3",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{v:0}).v),name:pretty(o.m),mode:"lines+markers",line:{color:mcol(o.m),width:2}})),{title:"Evolución mensual por motivo",height:420,legend:{orientation:"v"}},nc);
   plot("c4",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{pct:0}).pct),name:pretty(o.m),type:"bar",marker:{color:mcol(o.m)}})),{title:"Peso de cada motivo por mes (%)",barmode:"stack",height:420,legend:{orientation:"v"},yaxis:{ticksuffix:"%",range:[0,100]}},nc)}
- if(TAB==="ins"){V.innerHTML=`<p class="note">Realizadas = CERRADAS. Gestionadas = todo lo gestionado en el mes. ${unitNote}</p><div class="grid">${kpi("Realizadas en el periodo",fi(T.r),"",true)}${kpi("Realizadas "+pl(L.p),fi(L.r),"vs mes anterior "+delta(L.vr,true),true)}${kpi("Variación absoluta",fs(L.dr),"",true)}</div><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="card">${table(["Mes","Gestionadas","Realizadas","Var. abs.","Var. %","Tendencia"],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fs(r.dr),isNaN(r.vr)?"—":fs(r.vr)+"%",trend(r.dr)]))}</div>`;
-  plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}}],{title:"Gestionadas vs realizadas",barmode:"group",height:380});
+ if(TAB==="ins"){V.innerHTML=`<p class="note">Realizadas = CERRADAS. Gestionadas = todo lo gestionado en el mes. ${unitNote}</p><div class="grid">${kpi("Realizadas en el periodo",fi(T.r),"",true)}${kpi("Realizadas "+pl(L.p),fi(L.r),"vs mes anterior "+delta(L.vr,true),true)}${kpi("Variación absoluta",fs(L.dr),"",true)}</div><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="card">${table([GuC,"Gestionadas","Realizadas","Var. abs.","Var. %","Tendencia"],m.map(r=>[bl(r.p),fi(r.g),fi(r.r),fs(r.dr),isNaN(r.vr)?"—":fs(r.vr)+"%",trend(r.dr)]))}</div>`;
+  plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}}],{title:`Gestionadas vs realizadas por ${Gu}`,barmode:"group",height:380});
   const LN=Object.keys(LCOL).filter(l=>d.some(r=>r.lin===l));
-  plot("c2",LN.map(l=>{const ml=monthly(d.filter(r=>r.lin===l));return{x:ml.map(r=>ps(r.p)),y:ml.map(r=>r.r),name:pretty(l),type:"bar",marker:{color:LCOL[l]}}}),{title:"Realizadas por línea de negocio y mes",barmode:"stack",height:380,xaxis:{categoryorder:"array",categoryarray:x}},"No hay instalaciones realizadas con los filtros seleccionados.")}
- if(TAB==="can"){const hi=[...m].sort((a,b)=>b.c-a.c)[0],lo=[...m].sort((a,b)=>a.c-b.c)[0];
-  V.innerHTML=warn+`<p class="note">${unitNote}</p><div class="grid">${kpi("Cancelaciones periodo",fi(T.c))}${kpi("Cancelaciones "+pl(L.p),fi(L.c),"vs mes anterior "+delta(L.vc,false))}${kpi("Mes mayor incidencia",pl(hi.p),`${fi(hi.c)} · ${fp(hi.t)}`,false,true)}${kpi("Mes menor incidencia",pl(lo.p),`${fi(lo.c)} · ${fp(lo.t)}`,true,true)}</div><div class="card" id="c1"></div><div class="two"><div class="card" id="c2"></div><div class="card" id="c3"></div></div><div class="card">${table(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. %","% cancelación","Var. tasa (p.p.)","% s/ finalizadas"],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"—":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]))}</div>`;
-  plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title:"Instalaciones y cancelaciones por mes",barmode:"group",height:400});
-  plot("c2",rateOK()?[{x,y:m.map(r=>r.t),name:"% s/ gestionadas",mode:"lines+markers",line:{color:"#E60000"}},{x,y:m.map(r=>r.tf),name:"% s/ finalizadas",mode:"lines+markers",line:{color:"#4A4D4E"}}]:[],{title:"Porcentaje de cancelación por mes",height:360,yaxis:{ticksuffix:"%"}},noRate);
-  plot("c3",one?[]:[{x:x.slice(1),y:m.slice(1).map(r=>r.vc),type:"bar",marker:{color:m.slice(1).map(r=>r.vc>0?"#E60000":"#008A17")}}],{title:"Variación % de cancelaciones vs mes anterior",height:360,showlegend:false,yaxis:{ticksuffix:"%",rangemode:"normal"}},one||"Sin variaciones que mostrar.")}
+  plot("c2",LN.map(l=>{const ml=series(d.filter(r=>r.lin===l));return{x:ml.map(r=>bs(r.p)),y:ml.map(r=>r.r),name:pretty(l),type:"bar",marker:{color:LCOL[l]}}}),{title:`Realizadas por línea de negocio y ${Gu}`,barmode:"stack",height:380,xaxis:{categoryorder:"array",categoryarray:x}},"No hay instalaciones realizadas con los filtros seleccionados.")}
+ if(TAB==="can"){const hi=[...mm].sort((a,b)=>b.c-a.c)[0],lo=[...mm].sort((a,b)=>a.c-b.c)[0];
+  V.innerHTML=warn+`<p class="note">${unitNote}</p><div class="grid">${kpi("Cancelaciones periodo",fi(T.c))}${kpi("Cancelaciones "+pl(L.p),fi(L.c),"vs mes anterior "+delta(L.vc,false))}${kpi("Mes mayor incidencia",pl(hi.p),`${fi(hi.c)} · ${fp(hi.t)}`,false,true)}${kpi("Mes menor incidencia",pl(lo.p),`${fi(lo.c)} · ${fp(lo.t)}`,true,true)}</div><div class="card" id="c1"></div><div class="two"><div class="card" id="c2"></div><div class="card" id="c3"></div></div><div class="card">${table([GuC,"Gestionadas","Realizadas","Cancelaciones","Var. %","% cancelación","Var. tasa (p.p.)","% s/ finalizadas"],m.map(r=>[bl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"—":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]))}</div>`;
+  plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title:`Instalaciones y cancelaciones por ${Gu}`,barmode:"group",height:400});
+  plot("c2",rateOK()?[{x,y:m.map(r=>r.t),name:"% s/ gestionadas",mode:"lines+markers",line:{color:"#E60000"}},{x,y:m.map(r=>r.tf),name:"% s/ finalizadas",mode:"lines+markers",line:{color:"#4A4D4E"}}]:[],{title:`Porcentaje de cancelación por ${Gu}`,height:360,yaxis:{ticksuffix:"%"}},noRate);
+  plot("c3",one?[]:[{x:x.slice(1),y:m.slice(1).map(r=>r.vc),type:"bar",marker:{color:m.slice(1).map(r=>r.vc>0?"#E60000":"#008A17")}}],{title:`Variación % de cancelaciones vs ${Gu} anterior`,height:360,showlegend:false,yaxis:{ticksuffix:"%",rangemode:"normal"}},one||"Sin variaciones que mostrar.")}
  if(TAB==="age"){const ag=agents(d,min),r1=[...ag].sort((a,b)=>b.c-a.c||b.t-a.t),r2=ag.filter(a=>a.ok).sort((a,b)=>b.t-a.t),low=ag.filter(a=>!a.ok).sort((a,b)=>b.g-a.g);
   const row=(a,i)=>[i+1,a.ag,fi(a.g),fi(a.r),fi(a.c),fp(a.t),fs(a.dif)+" p.p.",isNaN(a.vm)?"—":fs(a.vm),a.ok?"sí":"no"];const C=["Pos.","Agente","Gestionadas","Realizadas","Cancelaciones","% cancelación","Dif. vs media","Var. mensual canc.","Muestra suficiente"];
   const per=[...new Set(d.map(r=>r.p))].sort().slice(-6),top=[...ag].filter(a=>a.c).sort((a,b)=>b.c-a.c);
@@ -377,13 +404,147 @@ function render(){
   ${Q.ignored.length?`<div class="ins">ℹ️ Archivos sustituidos por un corte más reciente: ${esc(Q.ignored.join(", "))}</div>`:""}<div class="card">${table(["Archivo","Hoja","Esquema","Columna cliente","Filas válidas","Clientes"],Q.sheets)}</div>`}
 }
 
+// ===================== Objetivos y plan de acción (editables por Back Office y Dirección) =====================
+const KPIS={tasa:{n:"% de cancelación (s/ gestionadas)",pct:1,low:1,f:t=>t.t},tf:{n:"% de cancelación s/ finalizadas",pct:1,low:1,f:t=>t.tf},
+ canc:{n:"Cancelaciones al mes",low:1,f:t=>t.c},real:{n:"Instalaciones realizadas al mes",low:0,f:t=>t.r},pend:{n:"Pendientes (ABIERTA) al mes",low:1,f:t=>t.a}};
+const AEST=["Pendiente","En curso","Hecha","Bloqueada"];
+let PLAN={objs:[],acts:[],upd:null,by:""},PLAN_SRC="",EDIT_OBJ=null,PLAN_DIRTY=false;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const str=(v,n=300)=>String(v??"").slice(0,n);
+function cleanPlan(o){o=o||{};const num=v=>{const x=parseFloat(v);return isNaN(x)?null:x};
+ return{upd:o.upd?str(o.upd,40):null,by:str(o.by,10),
+  objs:(Array.isArray(o.objs)?o.objs:[]).slice(0,40).map(z=>({id:str(z.id,20)||uid(),kpi:KPIS[z.kpi]?z.kpi:"tasa",lin:str(z.lin,40),u:z.u==="n"?"n":"k",base:+z.base||0,meta:num(z.meta),fecha:+z.fecha||0,resp:str(z.resp,80),nota:str(z.nota,400)})),
+  acts:(Array.isArray(o.acts)?o.acts:[]).slice(0,200).map(z=>({id:str(z.id,20)||uid(),txt:str(z.txt,300),obj:str(z.obj,20),resp:str(z.resp,80),ini:str(z.ini,10),fin:str(z.fin,10),est:AEST.includes(z.est)?z.est:"Pendiente",av:Math.max(0,Math.min(100,+z.av||0)),com:str(z.com,400)}))}}
+const Plan={
+ async load(){const c=[];const db=await cap("db");
+  if(db){try{const sn=await db.doc("plan/actual").get();if(sn.exists)c.push(["nube",cleanPlan(JSON.parse(sn.data().json||"{}"))])}catch(e){console.warn("plan db",e)}}
+  if(!db){try{const r=await fetch("datos/plan.json?t="+Date.now(),{cache:"no-store"});if(r.ok)c.push(["GitHub",cleanPlan(await r.json())])}catch(e){}}
+  try{const l=localStorage.getItem("grv_plan");if(l)c.push(["este navegador",cleanPlan(JSON.parse(l))])}catch(e){}
+  if(db&&c.length&&c[0][0]==="nube"){PLAN=c[0][1];PLAN_SRC="nube";return}
+  c.sort((a,b)=>String(b[1].upd||"").localeCompare(String(a[1].upd||"")));if(c.length){PLAN=c[0][1];PLAN_SRC=c[0][0]}},
+ async save(){PLAN.upd=new Date().toISOString();PLAN.by=ROLE;const js=JSON.stringify(PLAN);let ok=[];
+  try{localStorage.setItem("grv_plan",js);ok.push("este navegador")}catch(e){}
+  const db=await cap("db");if(db){try{await db.doc("plan/actual").set({json:js,upd:PLAN.upd});ok.push("la nube (lo ve la otra persona)");PLAN_SRC="nube"}catch(e){console.warn(e);toast("No se pudo guardar en la nube: "+(e&&e.message||e)+". Quedó guardado en este navegador.",8000)}}
+  PLAN_DIRTY=false;toast("✅ Plan guardado en "+ok.join(" y ")+".",5000)}};
+const fmtK=(k,v)=>v==null||isNaN(v)?"n/d":KPIS[k].pct?fp(v):fi(v);
+const monthsTo=(a,b)=>{const o=[];let p=a;while(p<=b&&o.length<60){o.push(p);p=p%100===12?(Math.floor(p/100)+1)*100+1:p+1}return o};
+const curMonth=()=>{const n=new Date();return n.getFullYear()*100+n.getMonth()+1};
+function objCalc(o){const rows=RAW.filter(r=>(!o.lin||r.lin===o.lin)&&r[o.u]>0).map(r=>({...r,w:r[o.u],c:r.est==="CANCELADA"?r[o.u]:0}));
+ const ms=monthly(rows),K=KPIS[o.kpi],val=p=>{const z=ms.find(x=>x.p===p);return z?K.f(z):NaN};
+ const done=ms.filter(x=>x.p<curMonth()),last=(done.length?done:ms)[(done.length?done:ms).length-1];
+ const b=val(o.base),a=last?K.f(last):NaN,mt=o.meta,gap=K.low?b-mt:mt-b,adv=K.low?b-a:a-b,prog=gap?adv/gap*100:NaN;
+ // trayectoria lineal prevista desde el punto de partida hasta la meta
+ const steps=monthsTo(o.base,o.fecha||o.base).length-1,idx=last?monthsTo(o.base,last.p).length-1:0,exp=steps>0?b+(mt-b)*Math.min(1,idx/steps):mt;
+ const onTrack=K.low?a<=exp:a>=exp;
+ const st=isNaN(prog)?["info","Sin datos suficientes"]:prog>=100?["positivo","✅ Meta alcanzada"]:prog<0?["alerta","🔴 Empeora: se aleja de la meta"]:onTrack?["positivo","🟢 En camino"]:["alerta","🟡 Va más lento de lo previsto"];
+ return{ms,b,a,last,prog,exp,onTrack,st,K}}
+function objSentence(o,c){const lin=o.lin?" en "+pretty(o.lin):"";if(!c.last)return"Sin datos.";
+ return `${c.K.n}${lin}: partimos de ${fmtK(o.kpi,c.b)} en ${pl(o.base)}; en ${pl(c.last.p)} estamos en ${fmtK(o.kpi,c.a)}. La meta es ${fmtK(o.kpi,o.meta)}${o.fecha?" para "+pl(o.fecha):""}. Llevamos ${isNaN(c.prog)?"n/d":fi(Math.max(-999,Math.min(999,c.prog)))+"%"} del camino; según el plan hoy deberíamos estar en ${fmtK(o.kpi,c.exp)}.`}
+function objChart(id,o,c){const all=[...new Set([...c.ms.map(x=>x.p),...monthsTo(o.base,Math.max(o.fecha||o.base,c.ms.length?c.ms[c.ms.length-1].p:o.base))])].sort((a,b)=>a-b),X=all.map(ps);
+ const steps=monthsTo(o.base,o.fecha||o.base);
+ plot(id,[{x:c.ms.map(z=>ps(z.p)),y:c.ms.map(z=>c.K.f(z)),name:"Real",mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:7}},
+  {x:steps.map(ps),y:steps.map((p,i)=>c.b+(o.meta-c.b)*(steps.length>1?i/(steps.length-1):1)),name:"Plan (camino a la meta)",mode:"lines",line:{color:"#4A4D4E",dash:"dash",width:2},text:steps.map((p,i)=>i===steps.length-1?"Meta "+fmtK(o.kpi,o.meta):i===0?"Partida "+fmtK(o.kpi,c.b):""),textposition:"top center"}],
+  {title:c.K.n+(o.lin?" · "+pretty(o.lin):""),height:320,xaxis:{categoryorder:"array",categoryarray:X},yaxis:KPIS[o.kpi].pct?{ticksuffix:"%"}:{}})}
+function suggestObjs(){const per=[...new Set(RAW.map(r=>r.p))].sort().filter(p=>p<curMonth());if(!per.length)return;const b=per[per.length-1];let f=b;for(let i=0;i<3;i++)f=f%100===12?(Math.floor(f/100)+1)*100+1:f+1;
+ const mk=(kpi,fn)=>{const o={id:uid(),kpi,lin:"",u:"k",base:b,meta:0,fecha:f,resp:"",nota:"Sugerido: ajústalo"};const c=objCalc(o);o.meta=+fn(c.b).toFixed(1);return o};
+ PLAN.objs.push(mk("tasa",v=>Math.max(0,v-3)),mk("canc",v=>Math.round(v*0.85)),mk("real",v=>Math.round(v*1.1)));PLAN_DIRTY=true;render()}
+function renderPlan(V){const per=[...new Set(RAW.map(r=>r.p))].sort(),last=per[per.length-1]||curMonth(),fut=monthsTo(per[0]||curMonth(),(Math.floor(last/100)+1)*100+last%100);
+ const objs=PLAN.objs.map(o=>({o,c:objCalc(o)}));const acts=PLAN.acts,today=new Date().toISOString().slice(0,10);
+ const cnt=e=>acts.filter(a=>a.est===e).length,late=acts.filter(a=>a.est!=="Hecha"&&a.fin&&a.fin<today).length,avg=acts.length?acts.reduce((s,a)=>s+(a.est==="Hecha"?100:a.av),0)/acts.length:NaN;
+ const src=PLAN_SRC==="nube"?"Los cambios se guardan en la nube y los ve la otra persona.":"En esta versión los cambios se guardan en este navegador. Para que los vea la otra persona, Back Office los publica con «📤 Paquete para Dirección» (incluye plan.json).";
+ V.innerHTML=`<div class="ins">ℹ️ Aquí se define <b>de dónde partimos</b> (punto de partida), <b>a dónde queremos llegar</b> (meta y fecha) y <b>qué acciones</b> lo harán posible. Pueden editarlo Back Office y Dirección. ${esc(src)}${PLAN.upd?` Última modificación: ${esc(new Date(PLAN.upd).toLocaleString("es-ES"))} (${PLAN.by==="jefe"?"Dirección":"Back Office"}).`:""}</div>
+ ${PLAN_DIRTY?`<div class="ins a">⚠️ Hay cambios sin guardar. <button class="p" onclick="Plan.save().then(render)">💾 Guardar cambios</button></div>`:""}
+ <div class="grid">${kpi("Objetivos",fi(objs.length),objs.filter(z=>z.c.st[0]==="positivo").length+" en camino o cumplidos",true)}${kpi("Acciones",fi(acts.length),`Hechas ${cnt("Hecha")} · En curso ${cnt("En curso")} · Pendientes ${cnt("Pendiente")}`,true)}${kpi("Avance del plan",fp(avg),"media de avance de las acciones",true)}${kpi("Acciones vencidas",fi(late),"fecha fin pasada y no hechas",!late)}</div>
+ <h3>🎯 Objetivos: de dónde partimos y a dónde vamos</h3>
+ ${objs.length?"":`<div class="card note">Todavía no hay objetivos. Crea uno abajo o pulsa <button onclick="suggestObjs()">✨ Sugerir objetivos a partir de los datos</button></div>`}
+ ${objs.map(({o,c},i)=>`<div class="card"><div class="two"><div><div class="ins ${c.st[0]==="alerta"?"a":c.st[0]==="positivo"?"p":""}"><b>${esc(c.st[1])}</b> · ${esc(objSentence(o,c))}${o.resp?` <br>Responsable: ${esc(o.resp)}`:""}${o.nota?` <br><span class="note">${esc(o.nota)}</span>`:""}</div>
+   <div class="grid">${kpi("Punto de partida · "+pl(o.base),fmtK(o.kpi,c.b),"",true)}${kpi("Actual · "+(c.last?pl(c.last.p):"—"),fmtK(o.kpi,c.a),"previsto: "+fmtK(o.kpi,c.exp))}${kpi("Meta"+(o.fecha?" · "+pl(o.fecha):""),fmtK(o.kpi,o.meta),"",true)}</div>
+   <div style="background:#eee;border-radius:8px;height:16px;overflow:hidden"><div style="height:16px;width:${Math.max(0,Math.min(100,c.prog||0))}%;background:${c.st[0]==="alerta"?"#E60000":"#008A17"}"></div></div><p class="note">Avance hacia la meta: ${isNaN(c.prog)?"n/d":fi(c.prog)+"%"}</p>
+   <button onclick="editObj('${esc(o.id)}')">✏️ Editar</button> <button onclick="delObj('${esc(o.id)}')">🗑️ Eliminar</button></div><div id="oc${i}"></div></div></div>`).join("")}
+ <div class="card"><h3 style="margin-top:0">${EDIT_OBJ?"✏️ Editar objetivo":"➕ Nuevo objetivo"}</h3><div class="bar" style="padding:0">
+  <div><label>Indicador</label><select id="oK">${Object.entries(KPIS).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("")}</select></div>
+  <div><label>Línea de negocio</label><select id="oL"><option value="">Todas</option>${[...new Set(RAW.map(r=>r.lin))].sort().map(l=>`<option value="${esc(l)}">${esc(pretty(l))}</option>`).join("")}</select></div>
+  <div><label>Contar por</label><select id="oU"><option value="k">Clientes</option><option value="n">Líneas</option></select></div>
+  <div><label>Punto de partida (mes)</label><select id="oB">${per.map(p=>`<option value="${p}">${pl(p)}</option>`).join("")}</select></div>
+  <div><label>Meta (valor)</label><input id="oM" type="number" step="0.1" style="width:100px"></div>
+  <div><label>Fecha meta (mes)</label><select id="oF">${fut.map(p=>`<option value="${p}">${pl(p)}</option>`).join("")}</select></div>
+  <div><label>Responsable</label><input id="oR" style="width:160px"></div>
+  <div style="flex:1;min-width:220px"><label>Nota</label><input id="oN" style="width:100%"></div>
+  <button class="p" onclick="saveObj()">${EDIT_OBJ?"Guardar objetivo":"Añadir objetivo"}</button>${EDIT_OBJ?` <button onclick="EDIT_OBJ=null;render()">Cancelar</button>`:""}</div>
+  <p class="note">Para % pon el número sin el símbolo (ej. 20 = 20%). Si el indicador es «a la baja» (cancelaciones, % cancelación, pendientes), la meta debe ser menor que el punto de partida.</p></div>
+ <h3>🛠️ Plan de acción</h3><div class="card"><div class="tw"><table><tr><th>Acción</th><th>Objetivo</th><th>Responsable</th><th>Inicio</th><th>Fin</th><th>Estado</th><th>Avance %</th><th>Comentario</th><th></th></tr>
+  ${acts.map(a=>`<tr${a.est!=="Hecha"&&a.fin&&a.fin<today?' style="background:#fdecec"':""}><td><input data-a="${esc(a.id)}" data-f="txt" value="${esc(a.txt)}" style="width:100%;min-width:220px"></td>
+   <td><select data-a="${esc(a.id)}" data-f="obj"><option value="">—</option>${PLAN.objs.map(o=>`<option value="${esc(o.id)}"${o.id===a.obj?" selected":""}>${esc(KPIS[o.kpi].n+(o.lin?" · "+pretty(o.lin):""))}</option>`).join("")}</select></td>
+   <td><input data-a="${esc(a.id)}" data-f="resp" value="${esc(a.resp)}" style="width:130px"></td><td><input type="date" data-a="${esc(a.id)}" data-f="ini" value="${esc(a.ini)}"></td><td><input type="date" data-a="${esc(a.id)}" data-f="fin" value="${esc(a.fin)}"></td>
+   <td><select data-a="${esc(a.id)}" data-f="est">${AEST.map(e=>`<option${e===a.est?" selected":""}>${e}</option>`).join("")}</select></td><td><input type="number" min="0" max="100" data-a="${esc(a.id)}" data-f="av" value="${a.av}" style="width:70px"></td>
+   <td><input data-a="${esc(a.id)}" data-f="com" value="${esc(a.com)}" style="width:100%;min-width:160px"></td><td><button onclick="delAct('${esc(a.id)}')">🗑️</button></td></tr>`).join("")}</table></div>
+  <p><button onclick="addAct()">➕ Añadir acción</button> <button class="p" onclick="Plan.save().then(render)">💾 Guardar plan</button> <span class="note">Las filas en rojo están vencidas.</span></p></div>
+ ${PLAN_SRC==="nube"?"":`<div class="card"><h3 style="margin-top:0">🔁 Compartir el plan entre Back Office y Dirección</h3>
+  <p class="note">${ROLE==="jefe"?"Cuando termines de editar, pulsa «Descargar plan.json» y envíaselo a Back Office: lo importará y publicará para que quede en el dashboard.":"Si Dirección te envía su plan.json, impórtalo aquí. Luego pulsa «📤 Paquete para Dirección» y sube dataset.json y plan.json a docs/datos/ en GitHub."}</p>
+  <button onclick="exportPlan()">⬇️ Descargar plan.json</button> ${ROLE==="back"?`<label class="note" style="margin-left:10px">📥 Importar plan.json <input type="file" id="planIn" accept=".json"></label>`:""}</div>`}`;
+ objs.forEach(({o,c},i)=>objChart("oc"+i,o,c));
+ if($("planIn"))$("planIn").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;PLAN=cleanPlan(JSON.parse(await f.text()));await Plan.save();render();toast("✅ Plan importado. Publícalo con «📤 Paquete para Dirección».",7000)}catch(err){toast("No se pudo leer el archivo: "+err.message,7000)}};
+ if(EDIT_OBJ){const o=PLAN.objs.find(z=>z.id===EDIT_OBJ);if(o){$("oK").value=o.kpi;$("oL").value=o.lin;$("oU").value=o.u;$("oB").value=o.base;$("oM").value=o.meta;$("oF").value=o.fecha;$("oR").value=o.resp;$("oN").value=o.nota}}
+ else{$("oB").value=per.filter(p=>p<curMonth()).slice(-1)[0]||last;$("oF").value=fut[Math.min(fut.length-1,fut.indexOf(last)+3)]}
+ V.querySelectorAll("[data-a]").forEach(el=>el.onchange=()=>{const a=PLAN.acts.find(z=>z.id===el.dataset.a);if(!a)return;let v=el.value;if(el.dataset.f==="av")v=Math.max(0,Math.min(100,+v||0));if(a[el.dataset.f]===v)return;a[el.dataset.f]=v;if(el.dataset.f==="est"&&v==="Hecha")a.av=100;PLAN_DIRTY=true;
+  if(!$("planDirty")){const n=document.createElement("div");n.id="planDirty";n.className="ins a";n.textContent="⚠️ Hay cambios sin guardar: pulsa «Guardar plan».";V.prepend(n)}})}
+function saveObj(){const m=parseFloat($("oM").value);if(isNaN(m)){toast("Indica el valor de la meta.");return}
+ const o={id:EDIT_OBJ||uid(),kpi:$("oK").value,lin:$("oL").value,u:$("oU").value,base:+$("oB").value,meta:m,fecha:+$("oF").value,resp:$("oR").value.trim(),nota:$("oN").value.trim()};
+ const i=PLAN.objs.findIndex(z=>z.id===o.id);if(i>=0)PLAN.objs[i]=o;else PLAN.objs.push(o);EDIT_OBJ=null;Plan.save().then(render)}
+function editObj(id){EDIT_OBJ=id;render();$("oK").scrollIntoView({behavior:"smooth",block:"center"})}
+function delObj(id){if(!confirmDel())return;PLAN.objs=PLAN.objs.filter(z=>z.id!==id);PLAN.acts.forEach(a=>{if(a.obj===id)a.obj=""});Plan.save().then(render)}
+function addAct(){PLAN.acts.push({id:uid(),txt:"",obj:"",resp:"",ini:new Date().toISOString().slice(0,10),fin:"",est:"Pendiente",av:0,com:""});PLAN_DIRTY=true;render()}
+function delAct(id){PLAN.acts=PLAN.acts.filter(z=>z.id!==id);PLAN_DIRTY=true;render()}
+let DELARM=0;function confirmDel(){if(Date.now()-DELARM<4000)return true;DELARM=Date.now();toast("Pulsa otra vez «Eliminar» para confirmar.",4000);return false}
+function exportPlan(){saveFile("plan.json",JSON.stringify(PLAN,null,1))}
+// ===================== Lectura fácil, guías e informe en pantalla =====================
+const kM=x=>x.p,kW=x=>x.dt?weekOf(x.dt):null,kD=x=>x.dt||null;
+const lM=pl,lW=p=>"Sem. "+dm(p)+"-"+dm(addDays(p,6)),lD=p=>DIAS[ymdD(p).getUTCDay()]+" "+dm(p);
+function quickRead(d){const out=[],u=UN(),mm=monthly(d),done=mm.filter(x=>x.p<curMonth()),a=done[done.length-1],b=done[done.length-2],cur=mm.find(x=>x.p===curMonth());
+ if(!a)return[["info","Sin datos suficientes para la lectura rápida."]];
+ if(rateOK()){out.push([b&&a.t>b.t?"alerta":"positivo",`De cada 100 ${u} gestionados en ${pl(a.p)}, ${fi(a.t)} se cancelaron${b?` (en ${pl(b.p)} fueron ${fi(b.t)}). ${a.t>b.t?"Empeora":"Mejora"} ${Math.abs(a.t-b.t).toLocaleString("es-ES",{maximumFractionDigits:1})} puntos.`:"."}`]);
+  const prev=done.slice(-4,-1);if(prev.length===3){const avg=prev.reduce((s,x)=>s+x.t,0)/3,dd=a.t-avg;out.push([dd>2?"alerta":dd<-2?"positivo":"info",`Semáforo ${dd>2?"🔴 ROJO":dd<-2?"🟢 VERDE":"🟡 ÁMBAR"}: la tasa de ${pl(a.p)} (${fp(a.t)}) frente a la media de los 3 meses anteriores (${fp(avg)}).`])}}
+ if(b)out.push([a.r>=b.r?"positivo":"alerta",`Se realizaron ${fi(a.r)} instalaciones en ${pl(a.p)}, ${a.r>=b.r?"más":"menos"} que en ${pl(b.p)} (${fi(b.r)}; ${fs(b.r?(a.r-b.r)/b.r*100:NaN)}%).`]);
+ const mo=motives(d.filter(x=>x.p===a.p));if(mo.length)out.push(["info",`El principal motivo de cancelación en ${pl(a.p)} fue «${pretty(mo[0].m)}»: ${fi(mo[0].pct/10)} de cada 10 cancelaciones.`]);
+ if(cur)out.push(["info",`${pl(cur.p)} está en curso: ${fi(cur.g)} gestionados, ${fi(cur.r)} realizadas y ${fi(cur.c)} cancelaciones hasta ahora (cifras parciales).`]);
+ const ab=d.filter(x=>x.est==="ABIERTA").reduce((s,x)=>s+x.w,0);if(ab)out.push(["alerta",`Hay ${fi(ab)} ${u} pendientes (ABIERTA) por cerrar.`]);
+ return out}
+const GUIDE={
+ res:"Arriba están los totales del periodo elegido. <b>Gestionadas</b> = todo lo que entró a Back Office; <b>Realizadas</b> = instalaciones completadas (CERRADA); <b>Cancelaciones</b> = CANCELADA; <b>Pendientes</b> = aún abiertas. <b>% cancelación</b> = de cada 100 gestionados, cuántos se cancelaron (más bajo es mejor). Verde = mejora, rojo = empeora. Con «Ver evolutivo por» cambias los gráficos a mes, semana o día (día y semana usan la fecha de venta).",
+ obj:"Cada objetivo muestra el <b>punto de partida</b> (mes base), el <b>valor actual</b> (último mes completo) y la <b>meta</b>. La línea discontinua es el camino previsto hasta la meta: si la línea roja (real) va por debajo en indicadores a la baja (o por encima en instalaciones), vamos bien. La barra indica el % del camino recorrido.",
+ cmp:"Compara dos meses: elige el mes base (A) y el mes a comparar (B). Las flechas y colores indican si se mejora o empeora. «Lo detectado» resume en frases lo más relevante.",
+ mot:"Muestra por qué se cancela. El % de cada motivo es sobre el total de cancelaciones de ese mes, por eso cada mes suma 100%.",
+ ins:"Instalaciones realizadas (CERRADA) frente a todo lo gestionado, por mes, semana o día.",
+ can:"Volumen y % de cancelación en el tiempo. «% s/ finalizadas» solo cuenta lo ya cerrado o cancelado (sin pendientes).",
+ age:"Ranking 1: quién acumula más cancelaciones. Ranking 2: quién tiene mayor % de cancelación, solo con un mínimo de gestiones para que sea justo.",
+ cua:"Estadísticas para detectar agentes fuera de lo normal (atípicos) y si las cancelaciones se concentran en pocas personas.",
+ cal:"Control técnico: qué archivos y hojas se leyeron y cuántas filas se usaron.",
+ inf:"Informe listo para presentar: lectura rápida, objetivos, evolutivo por mes, semana y día, lo detectado, motivos y agentes. Puedes descargarlo en PDF."};
+function guideHTML(k){return GUIDE[k]?`<details class="card" ${ROLE==="jefe"?"open":""} style="padding:8px 12px"><summary style="cursor:pointer;font-weight:600">ℹ️ Cómo leer esta pestaña</summary><p class="note" style="margin:6px 0 0">${GUIDE[k]}</p></details>`:""}
+function evoBlock(id,ser,lab,title){return{html:`<div class="card" id="${id}"></div><div class="card">${table(["Periodo","Gestionadas","Realizadas","Cancelaciones","% cancelación","Var. tasa (p.p.)"],ser.map(r=>[lab(r.p),fi(r.g),fi(r.r),fi(r.c),fp(r.t),fs(r.vt)]))}</div>`,
+ draw:()=>{const x=ser.map(r=>lab(r.p));plot(id,[{x,y:ser.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:ser.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title,barmode:"group",height:340})}}}
+function renderInforme(V,d,min){const u=UN();
+ const sM=series(d,kM),sW=series(d,kW).slice(-8),sD=series(d,kD).slice(-14);
+ const eM=evoBlock("iM",sM,lM,`Evolutivo mensual (${u})`),eW=evoBlock("iW",sW,lW,`Últimas ${sW.length} semanas (${u})`),eD=evoBlock("iD",sD,lD,`Últimos ${sD.length} días con ventas (${u})`);
+ const objs=PLAN.objs.map(o=>({o,c:objCalc(o)}));
+ const per=[...new Set(d.map(r=>r.p))].sort().slice(-3),mo=motives(d.filter(r=>per.includes(r.p))).slice(0,8),ag=agents(d,min).filter(a=>a.ok).sort((a,b)=>b.t-a.t).slice(0,10);
+ V.innerHTML=`<div class="bar"><button class="p" onclick="exportPdf()">📄 Descargar PDF</button>${window.claude?"":` <button onclick="exportPdf(true)">👁️ Abrir PDF en otra pestaña</button>`}<span class="note">El PDF usa los filtros actuales.</span></div>
+ <h3>1. Lectura rápida</h3>${ins(quickRead(d))}
+ <h3>2. Objetivos y plan de acción</h3>${objs.length?ins(objs.map(({o,c})=>[c.st[0],c.st[1]+" · "+objSentence(o,c)])):`<div class="card note">Sin objetivos definidos (pestaña 🎯 Objetivos).</div>`}
+ ${PLAN.acts.length?`<div class="card">${table(["Acción","Responsable","Fin","Estado","Avance"],PLAN.acts.map(a=>[a.txt,a.resp,a.fin,a.est,(a.est==="Hecha"?100:a.av)+"%"]))}</div>`:""}
+ <h3>3. Evolutivo por mes</h3>${eM.html}<h3>4. Evolutivo por semana</h3>${eW.html}<h3>5. Evolutivo por día</h3>${eD.html}
+ <h3>6. Lo detectado</h3>${ins(conclusions(d,min))}
+ <h3>7. Motivos de cancelación (${per.map(ps).join(", ")})</h3><div class="card">${table(["Motivo","Cancelaciones","% del total"],mo.map(o=>[pretty(o.m),fi(o.v),fp(o.pct)]))}</div>
+ <h3>8. Agentes con mayor % de cancelación (≥ ${min} ${u})</h3><div class="card">${table(["Agente","Gestionadas","Cancelaciones","% cancelación","Dif. vs media"],ag.map(a=>[a.ag,fi(a.g),fi(a.c),fp(a.t),fs(a.dif)+" p.p."]))}</div>`;
+ eM.draw();eW.draw();eD.draw()}
+
 // ===================== Descargas =====================
 async function saveFile(name,data){const dl=await cap("downloads");
  if(dl){try{await dl.save({filename:name,data});toast("✅ Archivo descargado: "+name);return}catch(e){if(e&&e.code==="declined")return;console.warn(e);if(e&&!["unavailable","not_granted","capability_disabled","capability_removed"].includes(e.code)){toast("No se pudo descargar: "+(e.message||e.code));return}}}
  const blob=data instanceof Blob?data:new Blob([data]);const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 const stamp=()=>{const n=new Date();return n.getFullYear()+String(n.getMonth()+1).padStart(2,"0")+String(n.getDate()).padStart(2,"0")};
 function exportDataset(){if(ROLE!=="back"||!RAW.length)return;const o=encode(RAW,{...QUALITY,loaded:QUALITY.loaded.toISOString()});
- saveFile("dataset.json",JSON.stringify(o));toast("Sube dataset.json a GitHub en la carpeta docs/datos/ (sustituye el anterior). En 1-2 minutos Dirección verá los datos nuevos.",12000)}
+ saveFile("dataset.json",JSON.stringify(o)).then(()=>saveFile("plan.json",JSON.stringify(PLAN,null,1)));toast("Sube dataset.json y plan.json a GitHub en la carpeta docs/datos/ (sustituye los anteriores). En 1-2 minutos Dirección verá los datos nuevos.",12000)}
 function exportXlsx(){const d=filt(),min=+$("fMin").value||30,wb=XLSX.utils.book_new(),add=(n,a)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a.length?a:[{info:"sin datos"}]),n),r2=v=>isNaN(v)?null:+v.toFixed(2);
  add("Resumen mensual",monthly(d).map(r=>({Mes:pl(r.p),Unidad:UN(),Gestionadas:r.g,Realizadas:r.r,Cancelaciones:r.c,Pendientes:r.a,"% cancelacion":r2(r.t),"Var tasa (pp)":r2(r.vt),"% s/ finalizadas":r2(r.tf)})));
  const per=[...new Set(d.map(r=>r.p))].sort().slice(-3);add("Motivos 3 meses",motives(d.filter(r=>per.includes(r.p))).map(o=>({Motivo:pretty(o.m),Cancelaciones:o.v,"% total":r2(o.pct)})));
@@ -398,14 +559,15 @@ const pdfT=s=>String(s??"").replace(/→/g,"->").replace(/▲/g,"+").replace(/�
 async function chartImg(data,lay,w=900,h=380){const el=document.createElement("div");el.style.cssText=`position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px`;document.body.appendChild(el);
  try{const L={...LAY,...lay,width:w,height:h,yaxis:{...LAY.yaxis,...(lay.yaxis||{})},xaxis:{...LAY.xaxis,...(lay.xaxis||{})}};if(typeof L.title==="string")L.title={text:L.title,x:0.01};await Plotly.newPlot(el,addLabels(data,lay),L,{staticPlot:true});return await Plotly.toImage(el,{format:"png",width:w,height:h,scale:2})}
  finally{Plotly.purge(el);el.remove()}}
-async function exportPdf(){
+async function exportPdf(openTab){
  if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
+ const win=openTab&&!window.claude?window.open("","_blank"):null;if(win)win.document.write("<p style=\"font-family:sans-serif\">Generando el informe PDF…</p>");
  toast("Generando el informe PDF…",15000);
  const d=filt(),min=+$("fMin").value||30,T=tot(d),m=monthly(d),u=UN(),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),W=210,M=14;let y=0;
  const RED=[230,0,0],GREY=[74,77,78];
  const header=()=>{doc.setFillColor(...RED);doc.rect(0,0,W,16,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(pdfT("GR_VODAFONE · Informe de cancelaciones"),M,10.5);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text(pdfT("Generado "+new Date().toLocaleString("es-ES")),W-M,10.5,{align:"right"});doc.setTextColor(37,40,43);y=24};
  const need=h=>{if(y+h>285){doc.addPage();header()}};
- const h2=t=>{need(40);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.setTextColor(...RED);doc.text(pdfT(t),M,y);y+=2;doc.setDrawColor(...RED);doc.line(M,y,W-M,y);y+=6;doc.setTextColor(37,40,43)};
+ let H2N=0;const h2=t=>{t=(++H2N)+". "+t.replace(/^\d+\.\s*/,"");need(40);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.setTextColor(...RED);doc.text(pdfT(t),M,y);y+=2;doc.setDrawColor(...RED);doc.line(M,y,W-M,y);y+=6;doc.setTextColor(37,40,43)};
  const para=(t,sz=9,color)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);if(color)doc.setTextColor(...color);const ls=doc.splitTextToSize(pdfT(t),W-2*M);for(const l of ls){need(5);doc.text(l,M,y);y+=sz*0.45}doc.setTextColor(37,40,43);y+=1.5};
  const bullet=(lv,t)=>{const c=lv==="alerta"?RED:lv==="positivo"?[0,138,23]:GREY;doc.setFont("helvetica","normal");doc.setFontSize(9);const ls=doc.splitTextToSize(pdfT(t),W-2*M-6);need(ls.length*4.2+1.5);doc.setFillColor(...c);doc.circle(M+1.5,y-1.2,1.1,"F");for(const l of ls){doc.text(l,M+5,y);y+=4.2}y+=1.2};
  const tbl=(cols,rows,widths)=>{const tw=W-2*M,ws=widths||cols.map(()=>tw/cols.length),rh=5.5;const head=()=>{need(rh*2);doc.setFillColor(...RED);doc.rect(M,y-4,tw,rh,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(7.5);let x=M;cols.forEach((c,i)=>{doc.text(doc.splitTextToSize(pdfT(c),ws[i]-2)[0],x+1,y);x+=ws[i]});y+=rh;doc.setTextColor(37,40,43);doc.setFont("helvetica","normal")};
@@ -418,7 +580,11 @@ async function exportPdf(){
   para(fl.join(" · "),8.5,GREY);para(`Datos del ${QUALITY.loaded.toLocaleString("es-ES")} · Fuentes: ${QUALITY.files.join(", ")}`,7.5,GREY);
   h2("1. Resumen ejecutivo");
   tbl(["Indicador","Valor"],[["Gestionadas ("+u+")",fi(T.g)],["Instalaciones realizadas (CERRADA)",fi(T.r)],["Cancelaciones (CANCELADA)",fi(T.c)],["Pendientes (ABIERTA)",fi(T.a)],["% cancelación s/ gestionadas",rateOK()?fp(T.t):"No calculable"],["% cancelación s/ finalizadas",rateOK()?fp(T.tf):"No calculable"]],[120,62]);
-  h2("2. Lo detectado");for(const [lv,t] of conclusions(d,min))bullet(lv,t);
+  h2("Lectura rápida");for(const [lv,t] of quickRead(d))bullet(lv,t);
+  if(PLAN.objs.length||PLAN.acts.length){h2("Objetivos y plan de acción");for(const o of PLAN.objs){const c=objCalc(o);bullet(c.st[0],c.st[1]+" · "+objSentence(o,c))}
+   if(PLAN.objs.length)tbl(["Objetivo","Partida","Actual","Previsto hoy","Meta","Fecha meta","Avance"],PLAN.objs.map(o=>{const c=objCalc(o);return[KPIS[o.kpi].n+(o.lin?" · "+pretty(o.lin):""),fmtK(o.kpi,c.b)+" ("+ps(o.base)+")",fmtK(o.kpi,c.a),fmtK(o.kpi,c.exp),fmtK(o.kpi,o.meta),o.fecha?pl(o.fecha):"-",isNaN(c.prog)?"-":fi(c.prog)+"%"]}),[56,24,18,20,18,26,20]);
+   if(PLAN.acts.length)tbl(["Acción","Responsable","Fin","Estado","Avance"],PLAN.acts.map(a=>[a.txt,a.resp,a.fin,a.est,(a.est==="Hecha"?100:a.av)+"%"]),[86,34,22,22,18])}
+  h2("Lo detectado");for(const [lv,t] of conclusions(d,min))bullet(lv,t);
   if(m.length>=2){const A=m[m.length-2].p,B=m[m.length-1].p,C=compare(filt(true),A,B,min);
    h2(`3. Comparativa mensual: ${pl(A)} vs ${pl(B)}`);for(const [lv,t] of C.con)bullet(lv,t);
    tbl(["Línea","Gest. "+ps(A),"Gest. "+ps(B),"Canc. "+ps(A),"Canc. "+ps(B),"% "+ps(A),"% "+ps(B),"Var. p.p."],C.lines.map(z=>[pretty(z.l),fi(z.a.g),fi(z.b.g),fi(z.a.c),fi(z.b.c),fp(z.a.t),fp(z.b.t),fs(z.b.t-z.a.t)]),[46,18,18,18,18,22,22,20]);
@@ -428,6 +594,9 @@ async function exportPdf(){
   await img([{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Evolución mensual ("+u+")",barmode:"group"});
   if(rateOK())await img([{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}],{title:"% cancelación mensual",showlegend:false,yaxis:{ticksuffix:"%"}},60);
   tbl(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa p.p.","% s/ final."],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"-":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]),[32,22,22,22,22,22,20,20]);
+  for(const [tt,ser,lab] of [["Evolutivo por semana (últimas 8)",series(d,kW).slice(-8),lW],["Evolutivo por día (últimos 14 días con ventas)",series(d,kD).slice(-14),lD]]){if(!ser.length)continue;h2(tt);
+   const xx=ser.map(r=>lab(r.p));await img([{x:xx,y:ser.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x:xx,y:ser.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title:tt+" ("+u+")",barmode:"group"},62);
+   tbl(["Periodo","Gestionadas","Realizadas","Cancelaciones","% cancelación","Var. tasa p.p."],ser.map(r=>[lab(r.p),fi(r.g),fi(r.r),fi(r.c),fp(r.t),fs(r.vt)]),[42,28,28,28,28,28])}
   const per=[...new Set(d.map(r=>r.p))].sort().slice(-3),l3=d.filter(r=>per.includes(r.p)),mo=motives(l3),byM=per.map(p=>motives(l3.filter(r=>r.p===p)));
   h2("5. Motivos de cancelación · últimos 3 meses");
   await img(mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{pct:0}).pct),name:pretty(o.m),type:"bar",marker:{color:mcol(o.m)}})),{title:"Peso de cada motivo por mes (%)",barmode:"stack",legend:{orientation:"v"},yaxis:{ticksuffix:"%",range:[0,100]}});
@@ -439,8 +608,9 @@ async function exportPdf(){
   if(rateOK()){para("Top 10 por % de cancelación",9.5);r2.length?tbl(AC,r2.map(ar),AW):para(`Ningún agente alcanza ${min} ${u} gestionados.`)}
   h2("7. Definiciones");para(`Unidad: ${u==="clientes"?"clientes (Vodafone: columna CLIENTE = 1; Lowi: columna CL UNICOS = 1)":"líneas de producto (cada fila del Excel)"}. Gestionadas = todo lo gestionado en el mes de gestión (Vodafone: MUESTRA BO; Lowi: MES). Realizadas = estado CERRADA. Cancelaciones = estado CANCELADA. Pendientes = ABIERTA. % cancelación = cancelaciones / gestionadas x 100; también se muestra sobre finalizadas (realizadas + canceladas). El % por motivo se calcula sobre el total de cancelaciones. Las filas repetidas de meses anteriores en hojas posteriores se consolidan conservando la versión más reciente.`,8.5);
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(...GREY);doc.text(`Página ${i} de ${n}`,W-M,292,{align:"right"})}
-  await saveFile(`informe_cancelaciones_gr_vodafone_${stamp()}.pdf`,doc.output("arraybuffer"))
- }catch(e){console.error(e);toast("Error generando el PDF: "+e.message,8000)}}
+  const buf=doc.output("arraybuffer");if(win){win.location.href=URL.createObjectURL(new Blob([buf],{type:"application/pdf"}));toast("✅ PDF abierto en otra pestaña.");return}
+  await saveFile(`informe_cancelaciones_gr_vodafone_${stamp()}.pdf`,buf)
+ }catch(e){console.error(e);if(win)win.close();toast("Error generando el PDF: "+e.message,8000)}}
 
 // ===================== Arranque =====================
 ROLE=sessionStorage.getItem("grv_role");if(ROLE==="back"||ROLE==="jefe")start();

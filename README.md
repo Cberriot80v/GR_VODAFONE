@@ -198,6 +198,9 @@ Para actualizarlo: entra como Back Office, carga los Excel, pulsa **📤 Paquete
 
 - Conteo por defecto **por clientes**: Vodafone columna `CLIENTE = 1`, Lowi columna `CL UNICOS = 1` (selector "Contar por" para ver líneas).
 - Pestaña **Comparativa mensual** (mes A vs mes B por línea, motivo y agente) y tablas mes a mes.
+- Pestaña **🎯 Objetivos y plan de acción**: punto de partida, meta y fecha, camino previsto y acciones con responsable, fechas, estado y avance. Lo editan Back Office y Dirección; en GitHub Pages se guarda en el navegador y se comparte con `plan.json` (Dirección lo descarga, Back Office lo importa y lo publica en `docs/datos/`).
+- Filtro de **semana** y selector **Ver evolutivo por** mes / semana / día (día y semana según la fecha de venta).
+- Pestaña **📄 Informe**: el informe en pantalla (lectura rápida, objetivos, evolutivo por mes, semana y día, hallazgos, motivos y agentes) con descarga en PDF.
 - Botón **Informe PDF** con resumen, lo detectado, comparativa del último mes, evolución, motivos y agentes.
 
 Para cambiar las credenciales, edita `CREDS`: clave = SHA-256 de `usuario:contraseña` (con `python scripts/hash_password.py`, escribiendo `usuario:contraseña` con el usuario en minúsculas cuando pida la contraseña), valor = `back` o `jefe`.
