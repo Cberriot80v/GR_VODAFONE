@@ -113,7 +113,7 @@ mensaje = "Tasa {valor}%"
                                     "CERRADA", "CERRADA"], "motivo": ["X", None, None, None], "linea_negocio": "L",
                                     "agente": "A"}))
     res = ext.evaluate_alerts(rules, df)
-    assert res.conclusiones == [("alerta", "Tasa 25,0%")]
+    assert res.conclusiones == [("alerta", "Tasa 25%")]
 
     path = ext.create_skill("Mi analisis")
     assert path.exists()
