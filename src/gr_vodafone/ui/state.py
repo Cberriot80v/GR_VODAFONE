@@ -46,7 +46,11 @@ def _register_update(settings: Settings, result: LoadResult) -> None:
 
 def load(settings: Settings) -> LoadResult | None:
     try:
+        from ..extensions.manager import ext_dir
+
+        rules = ext_dir() / "reglas.toml"
         sig = sources.file_signature(settings)
+        sig = sig + ((("reglas.toml", rules.stat().st_mtime),) if rules.exists() and sig else ())
     except Exception as exc:
         st.error(f"No se puede acceder al origen de datos: {exc}")
         log.exception("Error accediendo al origen")

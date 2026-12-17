@@ -17,6 +17,7 @@ from ..config import PROJECT_ROOT, Settings
 from ..data.loader import load_all
 from ..data.sources import _is_excel, latest_per_family, list_local
 from ..export.excel import to_excel_bytes
+from ..extensions import manager as ext
 from . import alerts, report
 from .sync import STABLE_SECONDS, FeederBot, _sha256
 
@@ -70,6 +71,8 @@ class BotRunner:
     def _run(self, force: bool, notify: bool) -> dict:
         if not self.source_dir.exists():
             raise RuntimeError(f"La carpeta de origen no existe: {self.source_dir}")
+        rules = ext.load_rules()
+        ext_errors = ext.run_connectors("entrada", ext.Contexto(carpeta_datos=self.source_dir, config=rules.get("config", {})))
         hashes = self._current_hashes()
         if hashes is None:
             log.info("Hay archivos copiándose; se reintentará en la siguiente ejecución.")
@@ -99,6 +102,21 @@ class BotRunner:
         rep, snap = report.build(load.data, self.settings.min_gestiones_agente, state.get("snapshot"),
                                  [f.name for f in vigentes])
 
+        # 2b) Lo aprendido: reglas.toml + skills
+        from ..analytics import metrics as mt
+
+        flagged = mt.add_flags(load.data)
+        ctx = ext.Contexto(datos=flagged, mes_actual=flagged["periodo"].max(), carpeta_datos=self.source_dir,
+                           config=rules.get("config", {}))
+        reglas = ext.evaluate_alerts(rules, flagged)
+        skills = ext.run_skills(ctx)
+        rep.conclusiones = reglas.conclusiones + rep.conclusiones + skills.conclusiones
+        rep.tablas.update(reglas.tablas)
+        rep.tablas.update(skills.tablas)
+        ext_errors += reglas.errores + skills.errores
+        if ext_errors:
+            rep.tablas["Avisos de extensiones"] = __import__("pandas").DataFrame({"Error": ext_errors})
+
         # 3) Guardar informe (HTML + Excel)
         out = self.reports_dir / datetime.now().strftime("%Y%m%d_%H%M")
         out.mkdir(parents=True, exist_ok=True)
@@ -119,6 +137,11 @@ class BotRunner:
             if resultado.get("rechazados"):
                 text += "\nArchivos rechazados: " + "; ".join(f"{k}: {v}" for k, v in resultado["rechazados"].items())
             resultado["avisos"] = alerts.dispatch(subject, html_body, text, [html_path, xlsx_path])
+            out_errors = ext.run_connectors("salida", ext.Contexto(
+                datos=flagged, carpeta_datos=self.source_dir, informe_html=html_body, asunto=subject,
+                resumen_texto=text, adjuntos=[html_path, xlsx_path], config=rules.get("config", {})))
+            if out_errors:
+                resultado["errores_conectores"] = out_errors
 
         state.update(huellas=hashes, snapshot=snap, ultima_actualizacion=datetime.now().isoformat(timespec="seconds"),
                      ultimo_informe=str(html_path))

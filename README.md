@@ -136,6 +136,25 @@ Trazabilidad: `logs\bot.log`, `logs\bot_envios.csv` (subidas) y un informe fecha
 Cuando llega un corte nuevo (`..._18122026.xlsx`), el anterior del mismo backlog deja de usarse (y en el bucket pasa a
 `historico/`), así no se duplican datos.
 
+## Enseñarle cosas nuevas al bot (skills, reglas y conectores)
+
+Todo lo que el bot aprende vive en la carpeta `extensiones/`, separado del código principal:
+
+| Qué quieres enseñarle | Dónde | Cómo |
+|---|---|---|
+| Que dos textos significan lo mismo (motivos, agentes) | `extensiones/reglas.toml` → `[equivalencias]` | Sin programar |
+| Una alerta nueva (umbral de tasa, motivo, pendientes, por línea o agente) | `extensiones/reglas.toml` → `[[alerta]]` | Sin programar |
+| Un análisis nuevo | `extensiones/skills/*.py` | `bot_alimentacion.bat nueva-skill "Nombre"` crea la plantilla |
+| Traer datos de otro sitio / enviar el informe a otro sitio | `extensiones/conectores/*.py` | Copia un ejemplo y cambia `tipo` (`entrada` o `salida`) |
+
+- Lo aprendido se aplica en el informe GTR y el email, y en la pestaña **🧠 Skills y reglas** del dashboard.
+- Para ver lo que sabe el bot: `bot_alimentacion.bat extensiones`.
+- Ejemplos incluidos:
+  - skills «Recupero de cancelaciones» y «Submotivos que más crecen»;
+  - 4 alertas en `reglas.toml`;
+  - conectores de ejemplo (traer los Excel desde Descargas, copiar el informe a una carpeta compartida, publicar en Teams), desactivados.
+- Si una extensión falla, el bot sigue funcionando y lo indica en el informe.
+
 ## Producción (Streamlit Community Cloud)
 
 En producción el servidor **no puede leer `D:\GR_VODAFONE`**. Los datos se leen de un bucket compatible S3

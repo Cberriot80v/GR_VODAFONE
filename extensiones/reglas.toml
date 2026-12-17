@@ -1,0 +1,60 @@
+# =============================================================================
+#  REGLAS QUE LE ENSEÑAS AL BOT (sin programar)
+#  Se aplican al dashboard y al informe GTR. Guarda el archivo y en la próxima
+#  ejecución el bot ya lo sabe.
+# =============================================================================
+
+[config]
+# Valores que pueden leer tus skills con ctx.config["..."]
+umbral_tasa_tipo_linea = 40
+
+# -----------------------------------------------------------------------------
+#  EQUIVALENCIAS: enseña que dos textos significan lo mismo
+# -----------------------------------------------------------------------------
+[equivalencias.motivos]
+# "texto que aparece en el Excel" = "motivo al que debe sumarse"
+"KO TECNICO" = "INCIDENCIA TECNICA"
+"CONTROL FRAUDE" = "DEPARTAMENTO DE FRAUDE"
+# "CLIENTE ARREPENTIDO" = "CANCELACION POR EL CLIENTE"
+
+[equivalencias.agentes]
+# "nombre mal escrito o abreviado" = "nombre correcto"
+# "CHERO SAMAME ELVIS" = "CHERO SAMAME ELVIS GABRIEL"
+
+# -----------------------------------------------------------------------------
+#  ALERTAS POR UMBRAL: se evalúan sobre el mes en curso (o periodo = "ultimos3")
+#  metrica: tasa | cancelaciones | pendientes | realizadas | gestionadas |
+#           pct_motivo (con motivo=) | cancelaciones_motivo (con motivo=)
+#  filtros opcionales: linea_negocio = "LOWI", agente = "NOMBRE"
+#  operador: > >= < <= ==   ·   {valor} en el mensaje se sustituye por el dato
+# -----------------------------------------------------------------------------
+[[alerta]]
+nombre = "Tasa de cancelación alta"
+metrica = "tasa"
+operador = ">"
+valor = 32
+mensaje = "La tasa de cancelación del mes está en {valor}%, por encima del objetivo del 32%."
+
+[[alerta]]
+nombre = "Fraude disparado"
+metrica = "pct_motivo"
+motivo = "DEPARTAMENTO DE FRAUDE"
+operador = ">"
+valor = 15
+mensaje = "Departamento de fraude ya supone el {valor}% de las cancelaciones del mes: revisar validaciones."
+
+[[alerta]]
+nombre = "ID Check en aumento"
+metrica = "cancelaciones_motivo"
+motivo = "ID CHECK"
+operador = ">="
+valor = 20
+mensaje = "Hay {valor} cancelaciones por ID Check este mes."
+
+[[alerta]]
+nombre = "Lowi: tasa alta"
+metrica = "tasa"
+linea_negocio = "LOWI"
+operador = ">"
+valor = 35
+mensaje = "Lowi cancela el {valor}% de lo gestionado este mes."

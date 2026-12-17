@@ -9,6 +9,8 @@ REM  bot_alimentacion.bat               -> una ejecucion ahora (solo si hay camb
 REM  bot_alimentacion.bat forzar        -> informe y aviso aunque no haya cambios
 REM  bot_alimentacion.bat probar-email  -> envia un email de prueba
 REM  bot_alimentacion.bat simular       -> valida los Excel sin subir ni avisar
+REM  bot_alimentacion.bat extensiones  -> lista lo que el bot ha aprendido
+REM  bot_alimentacion.bat nueva-skill "Nombre" -> crea una skill nueva
 REM  bot_alimentacion.bat programar     -> lo deja en segundo plano (Programador de tareas)
 REM ==========================================================================
 cd /d "%~dp0"
@@ -38,6 +40,8 @@ if /i "%~1"=="forzar"       ( %PY% --forzar        & pause & exit /b )
 if /i "%~1"=="probar-email" ( %PY% --probar-email  & pause & exit /b )
 if /i "%~1"=="simular"      ( %PY% --simular       & pause & exit /b )
 if /i "%~1"=="bucle"        ( %PY% --bucle         & pause & exit /b )
+if /i "%~1"=="extensiones"  ( %PY% --extensiones   & pause & exit /b )
+if /i "%~1"=="nueva-skill"  ( %PY% --nueva-skill "%~2" & pause & exit /b )
 if /i "%~1"=="programar"    ( call scripts\instalar_bot_windows.bat & exit /b )
 
 %PY%

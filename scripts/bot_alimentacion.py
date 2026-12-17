@@ -38,11 +38,26 @@ def main() -> int:
     p.add_argument("--bucle", action="store_true")
     p.add_argument("--simular", action="store_true")
     p.add_argument("--probar-email", action="store_true", help="Envía un email de prueba y termina")
+    p.add_argument("--extensiones", action="store_true", help="Lista skills, conectores y reglas")
+    p.add_argument("--nueva-skill", metavar="NOMBRE", help="Crea una skill nueva desde plantilla")
     p.add_argument("--intervalo", type=int, default=int(os.getenv("BOT_INTERVALO_SEGUNDOS", "300")))
     a = p.parse_args()
 
     setup_logging(settings.log_dir)
     log = logging.getLogger("gr_vodafone.bot")
+    if a.extensiones or a.nueva_skill:
+        import pandas as pd
+
+        from gr_vodafone.extensions import manager as ext
+
+        if a.nueva_skill:
+            path = ext.create_skill(a.nueva_skill)
+            print(f"Skill creada: {path}\nEdítala y se ejecutará en la próxima actualización.")
+            return 0
+        inv = ext.inventory()
+        with pd.option_context("display.max_colwidth", 60, "display.width", 200):
+            print(inv.to_string(index=False) if not inv.empty else "No hay extensiones.")
+        return 0
     if a.probar_email:
         from gr_vodafone.bot import alerts
 

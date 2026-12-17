@@ -89,3 +89,36 @@ def test_html_informe():
                            {}, {"T": pd.DataFrame({"x": [1]})}, [("alerta", "Algo <sube>")])
     h = report.to_html(rep)
     assert "Semáforo ROJO" in h and "&lt;sube&gt;" in h
+
+
+def test_extensiones_reglas_skills_y_plantilla(tmp_path, monkeypatch):
+    from gr_vodafone.analytics import metrics as mt
+    from gr_vodafone.data import normalize as nz
+    from gr_vodafone.extensions import manager as ext
+
+    monkeypatch.setenv("EXTENSIONES_DIR", str(tmp_path))
+    (tmp_path / "reglas.toml").write_text('''
+[equivalencias.motivos]
+"ARREPENTIDO" = "CANCELACION POR EL CLIENTE"
+[[alerta]]
+nombre = "Tasa alta"
+metrica = "tasa"
+operador = ">"
+valor = 20
+mensaje = "Tasa {valor}%"
+''', encoding="utf-8")
+    rules = ext.load_rules()
+    assert nz.normalize_motivo(pd.Series(["Arrepentido"])).iloc[0] == "CANCELACION POR EL CLIENTE"
+    df = mt.add_flags(pd.DataFrame({"periodo": pd.to_datetime(["2026-12-01"] * 4), "estado": ["CANCELADA", "CERRADA",
+                                    "CERRADA", "CERRADA"], "motivo": ["X", None, None, None], "linea_negocio": "L",
+                                    "agente": "A"}))
+    res = ext.evaluate_alerts(rules, df)
+    assert res.conclusiones == [("alerta", "Tasa 25,0%")]
+
+    path = ext.create_skill("Mi analisis")
+    assert path.exists()
+    (tmp_path / "skills" / "rota.py").write_text("SKILL={}\ndef ejecutar(ctx):\n    raise ValueError('x')\n")
+    df["tipo_linea"] = "VOZ"
+    out = ext.run_skills(ext.Contexto(datos=df, mes_actual=df["periodo"].max()))
+    assert "Mi analisis" in out.tablas and any("rota" in e for e in out.errores)
+    nz.MOTIVO_EQUIVALENCIAS.pop("ARREPENTIDO", None)

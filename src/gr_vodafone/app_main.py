@@ -15,7 +15,8 @@ from .export.excel import to_excel_bytes
 from .logging_setup import setup_logging
 from .ui import auth, state
 from .ui import components as ui
-from .ui.tabs import Ctx, agentes, calidad, cancelaciones, cuantitativo, instalaciones, motivos, resumen
+from .extensions import manager as ext
+from .ui.tabs import Ctx, agentes, calidad, cancelaciones, cuantitativo, instalaciones, motivos, resumen, skills
 from .ui.theme import CSS
 
 
@@ -51,6 +52,7 @@ def main() -> None:
         st.stop()
 
     _sidebar_data_panel(settings)
+    ext.load_rules()  # equivalencias aprendidas antes de normalizar
     result = state.load(settings)
     if result is None or result.data.empty:
         ui.header("Sin datos cargados")
@@ -82,9 +84,9 @@ def main() -> None:
         st.stop()
 
     tabs = st.tabs(["📌 Resumen ejecutivo", "❌ Motivos de cancelación", "🛠️ Instalaciones por mes",
-                    "📉 Cancelaciones por mes", "🏅 Ranking de agentes", "🔬 Análisis cuantitativo", "✅ Calidad de datos"])
+                    "📉 Cancelaciones por mes", "🏅 Ranking de agentes", "🔬 Análisis cuantitativo", "🧠 Skills y reglas", "✅ Calidad de datos"])
     renderers = [resumen.render, motivos.render, instalaciones.render, cancelaciones.render, agentes.render,
-                 cuantitativo.render]
+                 cuantitativo.render, skills.render]
     for tab, fn in zip(tabs[:-1], renderers):
         with tab:
             try:

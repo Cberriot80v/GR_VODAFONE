@@ -22,6 +22,22 @@ MOTIVO_EQUIVALENCIAS = {
 }
 SIN_MOTIVO = "SIN MOTIVO INFORMADO"
 
+# Alias de agentes aprendidos (extensiones/reglas.toml): nombre normalizado -> nombre canónico
+AGENTE_ALIAS: dict[str, str] = {}
+
+
+def register_equivalences(motivos: dict[str, str] | None = None, agentes: dict[str, str] | None = None) -> None:
+    """Añade equivalencias enseñadas por el usuario (se normalizan claves y valores)."""
+    for k, v in (motivos or {}).items():
+        MOTIVO_EQUIVALENCIAS[clean_text(k)] = clean_text(v)
+    for k, v in (agentes or {}).items():
+        AGENTE_ALIAS[_agent_key(k)] = _agent_key(v)
+
+
+def _agent_key(v: str) -> str:
+    t = clean_text(v) or ""
+    return re.sub(r"\s+", " ", t.replace(",", " ")).strip()
+
 ESTADOS_VALIDOS = {"ABIERTA", "CERRADA", "CANCELADA"}
 
 
@@ -47,7 +63,8 @@ def clean_series(s: pd.Series) -> pd.Series:
 def normalize_agent(s: pd.Series) -> pd.Series:
     """'Flores Flores, Gabriel ' -> 'FLORES FLORES GABRIEL'; 'Chero Samamé' -> 'CHERO SAMAME'."""
     out = clean_series(s)
-    return out.str.replace(",", " ", regex=False).str.replace(r"\s+", " ", regex=True).str.strip()
+    out = out.str.replace(",", " ", regex=False).str.replace(r"\s+", " ", regex=True).str.strip()
+    return out.replace(AGENTE_ALIAS) if AGENTE_ALIAS else out
 
 
 def normalize_motivo(s: pd.Series) -> pd.Series:
