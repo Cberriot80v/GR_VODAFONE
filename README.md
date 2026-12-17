@@ -105,6 +105,21 @@ Diagnóstico de estructura sin abrir la app: `python scripts\diagnostico.py D:\G
 
 Si llega un Excel con una estructura nueva, añade un `SheetSchema` en `src/gr_vodafone/data/schemas.py`.
 
+## Bot de alimentación (PC → producción)
+
+`bot_alimentacion.bat` vigila `D:\GR_VODAFONE` y sube al bucket de producción los Excel nuevos o modificados.
+El dashboard en la nube los lee en la siguiente visita.
+
+- **Primera vez:** doble clic en `bot_alimentacion.bat`. Crea el entorno, instala dependencias y abre `.env`
+  para que rellenes `S3_BUCKET`, `S3_ENDPOINT_URL` (solo R2/MinIO), `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`.
+- **Probar sin subir:** `bot_alimentacion.bat simular`.
+- **Arranque automático:** ejecuta una vez `scripts\instalar_bot_windows.bat` (tarea cada 10 minutos).
+- Solo sube lo que cambió (huella SHA-256), ignora temporales `~$` y archivos que se están copiando.
+  Valida cada Excel antes de subirlo y rechaza los que no tienen hojas de detalle.
+- Cuando llega un corte nuevo (`..._18122026.xlsx`), el anterior del mismo backlog pasa a `historico/`, así no se
+  duplican datos. El dashboard aplica la misma regla en local.
+- Trazabilidad: `logs\bot_envios.csv` (fecha, acción, archivo, huella) y `logs\bot.log`.
+
 ## Producción (Streamlit Community Cloud)
 
 En producción el servidor **no puede leer `D:\GR_VODAFONE`**. Los datos se leen de un bucket compatible S3

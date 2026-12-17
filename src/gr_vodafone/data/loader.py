@@ -22,7 +22,7 @@ import pandas as pd
 
 from . import normalize as nz
 from .schemas import CANONICAL_COLUMNS, SCHEMAS, SheetSchema
-from .sources import SourceFile
+from .sources import SourceFile, latest_per_family
 
 log = logging.getLogger("gr_vodafone.loader")
 
@@ -203,9 +203,14 @@ def _quality(data: pd.DataFrame) -> dict:
 
 def load_all(files: list[SourceFile]) -> LoadResult:
     frames, reports, errors, file_info = [], [], [], []
+    files, replaced = latest_per_family(files)
+    for old in replaced:
+        file_info.append({"archivo": old.name, "modificado": old.modified, "tamano_kb": round(old.size / 1024),
+                          "huella": old.fingerprint, "estado": "Sustituido por un corte más reciente"})
+        log.info("Archivo %s ignorado: existe un corte más reciente del mismo backlog", old.name)
     for file in files:
         file_info.append({"archivo": file.name, "modificado": file.modified, "tamano_kb": round(file.size / 1024),
-                          "huella": file.fingerprint})
+                          "huella": file.fingerprint, "estado": "Leído"})
         try:
             book = _read_workbook(file)
         except Exception as exc:  # archivo corrupto, protegido, formato no soportado

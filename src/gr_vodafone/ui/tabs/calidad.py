@@ -32,7 +32,7 @@ def render(result: LoadResult) -> None:
 
     st.markdown("#### Archivos procesados")
     ui.table(pd.DataFrame(result.files).rename(columns={"archivo": "Archivo", "modificado": "Modificado",
-                                                        "tamano_kb": "Tamaño (KB)", "huella": "Huella SHA-256"}))
+                                                        "tamano_kb": "Tamaño (KB)", "huella": "Huella SHA-256", "estado": "Estado"}))
     st.markdown("#### Hojas leídas e ignoradas")
     sheets = pd.DataFrame([asdict(s) for s in result.sheets]).rename(columns={
         "archivo": "Archivo", "hoja": "Hoja", "esquema": "Esquema detectado", "filas_leidas": "Filas leídas",

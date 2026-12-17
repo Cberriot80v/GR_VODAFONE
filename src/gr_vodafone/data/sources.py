@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,42 @@ class SourceFile:
 def _is_excel(name: str) -> bool:
     base = Path(name).name
     return base.lower().endswith(EXCEL_EXTENSIONS) and not base.startswith("~$")
+
+
+_DATE_RE = re.compile(r"(\d{2})(\d{2})(20\d{2})")
+
+
+def file_date(name: str) -> datetime | None:
+    """Fecha de corte en el nombre (..._17122026.xlsx -> 17/12/2026)."""
+    for d, m, y in _DATE_RE.findall(Path(name).stem):
+        try:
+            return datetime(int(y), int(m), int(d))
+        except ValueError:
+            continue
+    return None
+
+
+def family_key(name: str) -> str:
+    """Identifica el 'tipo' de archivo sin la fecha: dos cortes del mismo backlog comparten familia.
+
+    'SEGUIMIENTO BACKLOG VODAFONE ACTUALIZADO_17122026.xlsx' -> 'SEGUIMIENTO BACKLOG VODAFONE ACTUALIZADO'
+    """
+    stem = _DATE_RE.sub("", Path(name).stem)
+    stem = re.sub(r"[\s_\-]+", " ", stem).strip().upper()
+    return stem
+
+
+def latest_per_family(files: list["SourceFile"]) -> tuple[list["SourceFile"], list["SourceFile"]]:
+    """Devuelve (vigentes, sustituidos): por familia se queda el corte más reciente."""
+    best: dict[str, SourceFile] = {}
+    for f in files:
+        k = family_key(f.name)
+        cur = best.get(k)
+        rank = (file_date(f.name) or datetime.min, f.modified)
+        if cur is None or rank > (file_date(cur.name) or datetime.min, cur.modified):
+            best[k] = f
+    keep = set(id(f) for f in best.values())
+    return [f for f in files if id(f) in keep], [f for f in files if id(f) not in keep]
 
 
 class SourceError(RuntimeError):
