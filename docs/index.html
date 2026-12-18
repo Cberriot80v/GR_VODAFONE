@@ -183,6 +183,7 @@ function ymdRaw(v,hint){if(v==null||v==="")return 0;
  if(v instanceof Date&&!isNaN(v))return v.getFullYear()*10000+(v.getMonth()+1)*100+v.getDate();
  const t=String(v).trim();let a=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(a){let yy=+a[3],da=+a[1],mo=+a[2];if(yy<100)yy+=2000;if((mo>12&&da<=12)||(hint&&mo!==hint&&da===hint))[da,mo]=[mo,da];return yy*10000+mo*100+da}
  a=t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(a){let mo=+a[2],da=+a[3];if(mo>12&&da<=12)[mo,da]=[da,mo];return +a[1]*10000+mo*100+da}return 0}
+// Cartera no tiene MES A CONSIDERAR: allí instalado = ESTADO OT CERRADA (todas las filas).
 // MES A CONSIDERAR → I (INSTALADO, INSTALADO -2, INSTALADA, INSTALADO VOZ), C (CAIDO…), P (PENDIENTE…), V (vacío u otro valor), "" (la hoja no tiene la columna)
 const macOf=v=>{const t=clean(v)||"";return /^INSTALAD/.test(t)?"I":/^CAID/.test(t)?"C":/^PENDIENT/.test(t)?"P":"V"};
 const family=n=>n.replace(/\.[^.]+$/,"").replace(/(\d{2})(\d{2})(20\d{2})/g,"").replace(/[\s_\-]+/g," ").trim().toUpperCase();
@@ -213,7 +214,7 @@ async function readFiles(fl){
     const camp=clean(g(r,sch.m.camp));const cli=parseFloat(String(g(r,sch.cli)??"").replace(",","."))>0?1:0;
     let mot=est==="CANCELADA"?(clean(g(r,sch.m.mot))||"SIN MOTIVO INFORMADO"):null;if(mot&&EQUIV[mot])mot=EQUIV[mot];
     rows.push({p:y*100+m,lin:sch.name==="LOWI"?"LOWI":((camp||"").includes("CARTERA")?"VODAFONE CARTERA":"VODAFONE PARTICULARES"),
-     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,dt,mac:idx[sch.m.mac]!==undefined?macOf(g(r,sch.m.mac)):"",dsc:dCol&&clean(g(r,dCol))==="SI"?1:0,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
+     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,dt,mac:idx[sch.m.mac]!==undefined?macOf(g(r,sch.m.mac)):(sch.name!=="LOWI"&&(camp||"").includes("CARTERA")?(est==="CERRADA"?"I":"V"):""),dsc:dCol&&clean(g(r,dCol))==="SI"?1:0,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
    sheetsInfo.push([f.name,sn,sch.name,hasCli?"sí":"NO",n,k]);
   });
  }
@@ -432,7 +433,7 @@ function renderTab(){
   const ilin=Object.keys(LCOL).filter(l=>di.some(r=>r.lin===l)).map(l=>({l,...instTot(di.filter(r=>r.lin===l))}));
   const sinMac=ilin.filter(z=>!z.cd).map(z=>pretty(z.l)),gapP=im.filter(r=>!r.cd).map(r=>bl(r.p));
   const instH=`<h3 style="margin-top:18px">% de instalación sin y con convergente</h3>
-  <p class="note">Sin convergente = clientes CERRADOS (CLIENTE / CL UNICOS = 1) ÷ clientes gestionados. Con convergente = filas con MES A CONSIDERAR = INSTALADO (incluye «INSTALADO -2») ÷ todas las ventas (filas) del mes. En ambos se excluyen DESCONECTADAS / DESCONECTADO = SI. No depende de «Contar por». <span class="pill">estado ${MODE()==="hoja"?"como el Excel (hoja de su mes)":"actualizado (último conocido)"}</span></p>
+  <p class="note">Sin convergente = clientes CERRADOS (CLIENTE / CL UNICOS = 1) ÷ clientes gestionados. Con convergente = filas con MES A CONSIDERAR = INSTALADO (incluye «INSTALADO -2») ÷ todas las ventas (filas) del mes. En Cartera (sin MES A CONSIDERAR) instalado = ESTADO OT CERRADA. En ambos se excluyen DESCONECTADAS / DESCONECTADO = SI. No depende de «Contar por». <span class="pill">estado ${MODE()==="hoja"?"como el Excel (hoja de su mes)":"actualizado (último conocido)"}</span></p>
   ${okR?"":`<div class="ins a">⚠️ Con el filtro de estado estos porcentajes no son calculables.</div>`}
   ${sinMac.length?`<div class="ins a">⚠️ ${esc(sinMac.join(", "))}: el Excel no tiene la columna MES A CONSIDERAR, así que el % con convergente no se puede calcular.</div>`:""}
   ${gapP.length&&!sinMac.length?`<div class="ins a">⚠️ Sin columna MES A CONSIDERAR en: ${esc(gapP.join(", "))} (n/d).</div>`:""}
@@ -594,7 +595,7 @@ const GUIDE={
  obj:"Cada objetivo muestra el <b>punto de partida</b> (mes base), el <b>valor actual</b> (último mes completo) y la <b>meta</b>. La línea discontinua es el camino previsto hasta la meta: si la línea roja (real) va por debajo en indicadores a la baja (o por encima en instalaciones), vamos bien. La barra indica el % del camino recorrido.",
  cmp:"Marca los meses que quieras comparar (por defecto, los 3 últimos). Las tablas y gráficos muestran cada mes elegido y la variación entre el primero y el último. Las flechas y colores indican si se mejora o empeora. «Lo detectado» resume en frases lo más relevante.",
  mot:"Muestra por qué se cancela. El % de cada motivo es sobre el total de cancelaciones de ese mes, por eso cada mes suma 100%.",
- ins:"Instalaciones realizadas (CERRADA) frente a todo lo gestionado, por mes, semana o día. <b>% instalación sin convergente</b> = clientes CERRADOS (CLIENTE / CL UNICOS = 1) de cada 100 clientes gestionados. <b>% instalación con convergente</b> = filas con MES A CONSIDERAR = INSTALADO (cuenta también las «-2») de cada 100 ventas (todas las filas del mes). En los dos se descartan las marcadas DESCONECTADAS = SI.",
+ ins:"Instalaciones realizadas (CERRADA) frente a todo lo gestionado, por mes, semana o día. <b>% instalación sin convergente</b> = clientes CERRADOS (CLIENTE / CL UNICOS = 1) de cada 100 clientes gestionados. <b>% instalación con convergente</b> = filas con MES A CONSIDERAR = INSTALADO (cuenta también las «-2») de cada 100 ventas (todas las filas del mes). En Cartera, que no tiene MES A CONSIDERAR, instalado = ESTADO OT CERRADA. En los dos se descartan las marcadas DESCONECTADAS = SI.",
  can:"Volumen y % de cancelación en el tiempo. En los mapas de calor, cuanto más rojo la casilla, más cancelaciones (o mayor %). «% s/ finalizadas» solo cuenta lo ya cerrado o cancelado (sin pendientes).",
  age:"Los mapas de calor muestran cada agente por mes: cuanto más rojo, más cancelaciones o mayor %. Ranking 1: quién acumula más cancelaciones. Ranking 2: quién tiene mayor % de cancelación, solo con un mínimo de gestiones para que sea justo.",
  cua:"Estadísticas para detectar agentes fuera de lo normal (atípicos) y si las cancelaciones se concentran en pocas personas.",
@@ -717,7 +718,7 @@ async function exportPdf(openTab){
   if(rateOK())await img([{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}],{title:"% cancelación mensual",showlegend:false,yaxis:{ticksuffix:"%"}},60);
   tbl(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa p.p.","% s/ final."],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"-":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]),[32,22,22,22,22,22,20,20]);
   {const di=instFilt(),IT=instTot(di),im=instSeries(di,r=>r.p),ok=rateOK(),q=(v,den)=>!ok?"No calc.":den?fp(v):"n/d";
-   h2("% de instalación sin y con convergente");para(`Sin convergente = clientes CERRADOS (CLIENTE / CL UNICOS = 1) / clientes gestionados. Con convergente = filas con MES A CONSIDERAR = INSTALADO (incluye «-2») / todas las ventas (filas) del mes. Se excluyen DESCONECTADAS = SI. Periodo: sin convergente ${q(IT.ps,IT.sd)} (${fi(IT.sn)}/${fi(IT.sd)}); con convergente ${q(IT.pc,IT.cd)} (${fi(IT.cn)}/${fi(IT.cd)}).`,8.5,GREY);
+   h2("% de instalación sin y con convergente");para(`Sin convergente = clientes CERRADOS (CLIENTE / CL UNICOS = 1) / clientes gestionados. Con convergente = filas con MES A CONSIDERAR = INSTALADO (incluye «-2») / todas las ventas (filas) del mes; en Cartera instalado = ESTADO OT CERRADA. Se excluyen DESCONECTADAS = SI. Periodo: sin convergente ${q(IT.ps,IT.sd)} (${fi(IT.sn)}/${fi(IT.sd)}); con convergente ${q(IT.pc,IT.cd)} (${fi(IT.cn)}/${fi(IT.cd)}).`,8.5,GREY);
    if(ok)await img([{x:im.map(r=>ps(r.p)),y:im.map(r=>r.sd?r.ps:null),name:"% sin convergente",mode:"lines+markers",line:{color:"#4A4D4E",width:2},marker:{size:8}},{x:im.map(r=>ps(r.p)),y:im.map(r=>r.cd?r.pc:null),name:"% con convergente",mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8}}],{title:"% de instalación mensual",yaxis:{ticksuffix:"%"}},60);
    tbl(["Mes","Clientes gest.","Cerrados","% sin conv.","Ventas (filas)","Instalados","% con conv.","Desc. excl."],im.map(r=>[pl(r.p),fi(r.sd),fi(r.sn),q(r.ps,r.sd),r.cd?fi(r.cd):"-",r.cd?fi(r.cn):"-",q(r.pc,r.cd),fi(r.xn)]),[30,22,20,22,24,20,22,20])}
   for(const [tt,ser,lab] of [["Evolutivo por semana (últimas 8)",series(d,kW).slice(-8),lW],["Evolutivo por día (últimos 14 días con ventas)",series(d,kD).slice(-14),lD]]){if(!ser.length)continue;h2(tt);
