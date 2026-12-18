@@ -132,16 +132,17 @@ function showApp(){show("app");render()}
 
 // ===================== Almacenamiento (persistente entre recargas) =====================
 // En la página publicada en Claude: base de datos compartida (Dirección la lee). En otros sitios: este navegador (localStorage).
-const ESTS=["ABIERTA","CERRADA","CANCELADA"],CHUNK=1500;let STORE_SRC="";
+const ESTS=["ABIERTA","CERRADA","CANCELADA"],MACS=["","I","C","P"],CHUNK=1500;let STORE_SRC="";
 function encode(rows,quality){const D={lin:[],ag:[],mo:[]},I={lin:{},ag:{},mo:{}},ix=(k,v)=>{if(v==null)return -1;if(!(v in I[k])){I[k][v]=D[k].length;D[k].push(v)}return I[k][v]};
- const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot),r.dt||0,r.est0==null?-1:ESTS.indexOf(r.est0),ix("mo",r.mot0)],k=t.join("|");let a=g.get(k);if(!a){a=[...t,0,0,0,0];g.set(k,a)}a[8]+=r.n;a[9]+=r.k;a[10]+=r.n0||0;a[11]+=r.k0||0}
+ const g=new Map();for(const r of rows){const t=[r.p,ix("lin",r.lin),ix("ag",r.ag),ESTS.indexOf(r.est),ix("mo",r.mot),r.dt||0,r.est0==null?-1:ESTS.indexOf(r.est0),ix("mo",r.mot0)],ext=[MACS.indexOf(r.mac||""),r.dsc?1:0,MACS.indexOf(r.mac0||""),r.dsc0?1:0],k=t.join("|")+"|"+ext.join("|");let a=g.get(k);if(!a){a=[...t,0,0,0,0,...ext];g.set(k,a)}a[8]+=r.n;a[9]+=r.k;a[10]+=r.n0||0;a[11]+=r.k0||0}
  const arr=[...g.values()],parts=[];for(let i=0;i<arr.length;i+=CHUNK)parts.push(JSON.stringify(arr.slice(i,i+CHUNK)));
- return{meta:{v:4,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
-function decode(meta,parts){if(!meta||![2,3,4].includes(meta.v)||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
+ return{meta:{v:5,ver:Date.now().toString(36),dict:D,chunks:parts.length,quality},parts}}
+function decode(meta,parts){if(!meta||![2,3,4,5].includes(meta.v)||!meta.dict||!Array.isArray(parts))throw new Error("formato");const D=meta.dict,s=(a,i)=>i>=0&&i<a.length?String(a[i]):null;const rows=[];
  for(const p of parts)for(const a of JSON.parse(p)){if(!Array.isArray(a)||a.length<7)continue;const e=ESTS[a[3]];const per=+a[0];if(!e||!(per>200000&&per<300000))continue;
-  const v=meta.v,dt=v>=3?(+a[5]||0):0,o=v===4?3:v===3?1:0,nn=x=>Math.max(0,+x||0);
+  const v=meta.v,dt=v>=3?(+a[5]||0):0,o=v>=4?3:v===3?1:0,nn=x=>Math.max(0,+x||0);
   const r={p:per,lin:s(D.lin,a[1])||"SIN LINEA",ag:s(D.ag,a[2])||"SIN AGENTE",est:e,mot:s(D.mo,a[4]),dt:dt>20000000&&dt<30000000?dt:0,n:nn(a[5+o]),k:nn(a[6+o])};
-  if(v===4){r.est0=ESTS[a[6]]||null;r.mot0=s(D.mo,a[7]);r.n0=nn(a[10]);r.k0=nn(a[11])}else{r.est0=e;r.mot0=r.mot;r.n0=r.n;r.k0=r.k}rows.push(r)}
+  if(v>=4){r.est0=ESTS[a[6]]||null;r.mot0=s(D.mo,a[7]);r.n0=nn(a[10]);r.k0=nn(a[11])}else{r.est0=e;r.mot0=r.mot;r.n0=r.n;r.k0=r.k}
+  if(v>=5){r.mac=MACS[a[12]]||"";r.dsc=+a[13]?1:0;r.mac0=MACS[a[14]]||"";r.dsc0=+a[15]?1:0}else{r.mac=r.mac0="";r.dsc=r.dsc0=0}rows.push(r)}
  const q=meta.quality||{};return{rows,quality:{files:(q.files||[]).map(String),ignored:(q.ignored||[]).map(String),sheets:(q.sheets||[]).map(x=>(x||[]).map(String)),read:+q.read||0,used:+q.used||0,usedK:+q.usedK||0,carry:+q.carry||0,noCli:(q.noCli||[]).map(String),loaded:new Date(q.loaded||Date.now())}}}
 const Store={
  async load(){const db=await cap("db");
@@ -172,8 +173,8 @@ const cleanAgent=v=>{const t=clean(v);return t?t.replace(/,/g," ").replace(/\s+/
 function monthFrom(v){const t=clean(v);if(!t)return null;for(const tok of t.match(/[A-Z]+/g)||[]){const m=MES[tok.slice(0,3)];if(m)return m}return null}
 const hcol=v=>v==null?"":String(v).replace(/\s+/g," ").trim();
 const SCHEMAS=[
- {name:"VODAFONE",req:["MUESTRA BO","ESTADO OT","AGENTE DE VENTA","Id. Orden"],cli:"CLIENTE",m:{mes:"MUESTRA BO",camp:"CAMPAÑA",ag:"AGENTE DE VENTA",est:"ESTADO OT",mot:"MOTIVO CANCELACION",fv:"FECHA VENTA"},key:["Id. Orden","LINEA A PORTAR","PRODUCTO","TIPO DE LINEA"]},
- {name:"LOWI",req:["MES","ESTADO","ASESOR","ID SUSCRIPCION"],cli:"CL UNICOS",m:{mes:"MES",camp:"PIL/LOW",ag:"ASESOR",est:"ESTADO",mot:"MOTIVO",fv:"FECHA"},key:["ID COMPRA","ID SUSCRIPCION","NUMERO SIM","PRODUCTO"]}];
+ {name:"VODAFONE",req:["MUESTRA BO","ESTADO OT","AGENTE DE VENTA","Id. Orden"],cli:"CLIENTE",m:{mes:"MUESTRA BO",camp:"CAMPAÑA",ag:"AGENTE DE VENTA",est:"ESTADO OT",mot:"MOTIVO CANCELACION",fv:"FECHA VENTA",mac:"MES A CONSIDERAR",dsc:["DESCONECTADAS","DESCONECTADO"]},key:["Id. Orden","LINEA A PORTAR","PRODUCTO","TIPO DE LINEA"]},
+ {name:"LOWI",req:["MES","ESTADO","ASESOR","ID SUSCRIPCION"],cli:"CL UNICOS",m:{mes:"MES",camp:"PIL/LOW",ag:"ASESOR",est:"ESTADO",mot:"MOTIVO",fv:"FECHA",mac:"MES A CONSIDERAR",dsc:["DESCONECTADO","DESCONECTADAS"]},key:["ID COMPRA","ID SUSCRIPCION","NUMERO SIM","PRODUCTO"]}];
 function fileDate(n){const m=[...n.matchAll(/(\d{2})(\d{2})(20\d{2})/g)];if(!m.length)return 0;const x=m[m.length-1];return +x[3]*10000+ +x[2]*100+ +x[1]}
 // Fecha a número AAAAMMDD sin depender de la zona horaria (serial Excel, Date o texto dd/mm/aaaa)
 function ymdOf(v,hint){const n=ymdRaw(v,hint),mo=Math.floor(n/100)%100,da=n%100;return n&&mo>=1&&mo<=12&&da>=1&&da<=31?n:0}
@@ -182,6 +183,8 @@ function ymdRaw(v,hint){if(v==null||v==="")return 0;
  if(v instanceof Date&&!isNaN(v))return v.getFullYear()*10000+(v.getMonth()+1)*100+v.getDate();
  const t=String(v).trim();let a=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(a){let yy=+a[3],da=+a[1],mo=+a[2];if(yy<100)yy+=2000;if((mo>12&&da<=12)||(hint&&mo!==hint&&da===hint))[da,mo]=[mo,da];return yy*10000+mo*100+da}
  a=t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(a){let mo=+a[2],da=+a[3];if(mo>12&&da<=12)[mo,da]=[da,mo];return +a[1]*10000+mo*100+da}return 0}
+// MES A CONSIDERAR → I (INSTALADO, INSTALADO -2, INSTALADA, INSTALADO VOZ), C (CAIDO…), P (PENDIENTE…), "" (vacío o sin columna)
+const macOf=v=>{const t=clean(v)||"";return /^INSTALAD/.test(t)?"I":/^CAID/.test(t)?"C":/^PENDIENT/.test(t)?"P":""};
 const family=n=>n.replace(/\.[^.]+$/,"").replace(/(\d{2})(\d{2})(20\d{2})/g,"").replace(/[\s_\-]+/g," ").trim().toUpperCase();
 
 let RAW=[],QUALITY={};
@@ -199,7 +202,7 @@ async function readFiles(fl){
    for(let i=0;i<Math.min(10,aoa.length)&&!sch;i++){const h=aoa[i].map(hcol);for(const s of SCHEMAS)if(s.req.every(r=>h.includes(r))){sch=s;hi=i;break}}
    if(!sch){sheetsInfo.push([f.name,sn,"Ignorada","",aoa.length]);return}
    const hdr=aoa[hi].map(hcol);const idx={};hdr.forEach((h,i)=>{if(!(h in idx))idx[h]=i});
-   const g=(r,c)=>idx[c]===undefined?null:r[idx[c]];const hasCli=idx[sch.cli]!==undefined;if(!hasCli)noCli.push(f.name+" / "+sn);
+   const g=(r,c)=>idx[c]===undefined?null:r[idx[c]];const dCol=sch.m.dsc.find(c=>idx[c]!==undefined);const hasCli=idx[sch.cli]!==undefined;if(!hasCli)noCli.push(f.name+" / "+sn);
    const mo=monthFrom(sn),yr=(sn.match(/20\d{2}/)||[0])[0];const order=mo?(+yr||2026)*100+mo:100000+pos;
    let n=0,k=0;
    for(let i=hi+1;i<aoa.length;i++){const r=aoa[i];if(!r||sch.req.every(c=>g(r,c)==null))continue;
@@ -210,7 +213,7 @@ async function readFiles(fl){
     const camp=clean(g(r,sch.m.camp));const cli=parseFloat(String(g(r,sch.cli)??"").replace(",","."))>0?1:0;
     let mot=est==="CANCELADA"?(clean(g(r,sch.m.mot))||"SIN MOTIVO INFORMADO"):null;if(mot&&EQUIV[mot])mot=EQUIV[mot];
     rows.push({p:y*100+m,lin:sch.name==="LOWI"?"LOWI":((camp||"").includes("CARTERA")?"VODAFONE CARTERA":"VODAFONE PARTICULARES"),
-     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,dt,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
+     ag:cleanAgent(g(r,sch.m.ag))||"SIN AGENTE",est,mot,n:1,k:cli,dt,mac:macOf(g(r,sch.m.mac)),dsc:dCol&&clean(g(r,dCol))==="SI"?1:0,key:sch.name+"|"+sch.key.map(c=>g(r,c)).join("|"),order,src:f.name+"/"+sn});n++;k+=cli}
    sheetsInfo.push([f.name,sn,sch.name,hasCli?"sí":"NO",n,k]);
   });
  }
@@ -218,7 +221,7 @@ async function readFiles(fl){
  const occ={};for(const r of rows){const k=r.src+"|"+r.key+"|"+r.p;occ[k]=(occ[k]||0)+1;r.occ=occ[k]}
  rows.sort((a,b)=>a.order-b.order);const keep=new Map(),own=new Map();for(const r of rows){const kk=r.key+"|"+r.p+"|"+r.occ;keep.set(kk,r);if(r.order===r.p)own.set(kk,r)}
  // Para cada línea: estado más reciente (est/mot/k) y estado en la hoja de su propio mes (est0/mot0/n0/k0), como lo cuenta el Excel
- const out=[...keep.entries()].map(([kk,r])=>{const o=own.get(kk);return{...r,est0:o?o.est:null,mot0:o?o.mot:null,n0:o?1:0,k0:o?o.k:0}});
+ const out=[...keep.entries()].map(([kk,r])=>{const o=own.get(kk);return{...r,est0:o?o.est:null,mot0:o?o.mot:null,n0:o?1:0,k0:o?o.k:0,mac0:o?o.mac:"",dsc0:o?o.dsc:0}});
  QUALITY={files:files.map(f=>f.name),ignored,sheets:sheetsInfo,read:rows.length,used:out.length,usedK:out.reduce((s,r)=>s+r.k,0),carry:rows.length-out.length,noCli,loaded:new Date().toISOString()};
  return out;
 }
@@ -251,11 +254,17 @@ function useData(rows,quality){RAW=rows;QUALITY=quality;
 // filt(true) ignora el rango Desde/Hasta (para la comparativa mensual)
 // Modo de estado: "hoja" = como el Excel (estado y CLIENTE de la hoja del mes de gestión); "ultimo" = estado más reciente en hojas posteriores
 const MODE=()=>$("fModo").value;
-function view(r,U){if(MODE()==="hoja"){const w=U==="k"?r.k0:r.n0;return{...r,est:r.est0||r.est,mot:r.mot0,n:r.n0,k:r.k0,w}}return{...r,w:r[U]}}
-function filt(allPeriods){const v=id=>$(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo"),U=v("fUnidad"),wk=+v("fSemana"),we=wk?addDays(wk,6):0;
+function view(r,U){if(MODE()==="hoja"){const w=U==="k"?r.k0:r.n0;return{...r,est:r.est0||r.est,mot:r.mot0,n:r.n0,k:r.k0,mac:r.mac0,dsc:r.dsc0,w}}return{...r,w:r[U]}}
+function filt(allPeriods,unit){const v=id=>$(id).value;const d=+v("fDesde"),h=+v("fHasta"),mot=v("fMotivo"),U=unit||v("fUnidad"),wk=+v("fSemana"),we=wk?addDays(wk,6):0;
  return RAW.map(r=>view(r,U)).filter(r=>(allPeriods||(wk?(r.dt>=wk&&r.dt<=we):(r.p>=d&&r.p<=h)))&&(!v("fLinea")||r.lin===v("fLinea"))&&(!v("fAgente")||r.ag===v("fAgente"))&&(!v("fEstado")||r.est===v("fEstado"))&&r.w>0)
   .map(r=>({...r,c:r.est==="CANCELADA"&&(!mot||r.mot===mot)?r.w:0}))}
 const rateOK=()=>!$("fEstado").value;
+// % de instalación (no depende de «Contar por»; excluye DESCONECTADAS/DESCONECTADO = SI)
+// Sin convergente: CERRADA con CLIENTE / CL UNICOS = 1 ÷ clientes gestionados. Con convergente: MES A CONSIDERAR = INSTALADO (todas las filas, incluidas «-2») ÷ filas con MES A CONSIDERAR informado (INSTALADO + CAIDO + PENDIENTE).
+const instFilt=all=>filt(all,"n");
+function instTot(d){let sd=0,sn=0,cd=0,cn=0,xk=0,xn=0;for(const x of d){if(x.dsc){xk+=x.k;xn+=x.n;continue}sd+=x.k;if(x.est==="CERRADA")sn+=x.k;if(x.mac){cd+=x.n;if(x.mac==="I")cn+=x.n}}
+ return{sd,sn,cd,cn,xk,xn,ps:sd?sn/sd*100:NaN,pc:cd?cn/cd*100:NaN}}
+function instSeries(d,kf){kf=kf||bkey;const by={};for(const x of d){const k=kf(x);if(k==null)continue;(by[k]=by[k]||[]).push(x)}return Object.keys(by).map(Number).sort((a,b)=>a-b).map(p=>({p,...instTot(by[p])}))}
 function tot(d){let g=0,r=0,c=0,a=0;for(const x of d){g+=x.w;if(x.est==="CERRADA")r+=x.w;c+=x.c;if(x.est==="ABIERTA")a+=x.w}return{g,r,c,a,t:g?c/g*100:NaN,tf:r+c?c/(r+c)*100:NaN}}
 // ---- Fechas: día / semana (lunes) / mes ----
 const DIAS=["dom","lun","mar","mié","jue","vie","sáb"];
@@ -419,7 +428,20 @@ function renderTab(){
   plot("c2",[{type:"pie",hole:.55,labels:mo.map(o=>pretty(o.m)),values:mo.map(o=>o.v),marker:{colors:mo.map(o=>mcol(o.m)),line:{color:"#fff",width:2}},sort:false}],{title:"Distribución porcentual",height:420,legend:{orientation:"v"}},nc);
   plot("c3",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{v:0}).v),name:pretty(o.m),mode:"lines+markers",line:{color:mcol(o.m),width:2}})),{title:"Evolución mensual por motivo",height:420,legend:{orientation:"v"}},nc);
   plot("c4",mo.map(o=>({x:per.map(ps),y:byM.map(b=>(b.find(z=>z.m===o.m)||{pct:0}).pct),name:pretty(o.m),type:"bar",marker:{color:mcol(o.m)}})),{title:"Peso de cada motivo por mes (%)",barmode:"stack",height:420,legend:{orientation:"v"},yaxis:{ticksuffix:"%",range:[0,100]}},nc)}
- if(TAB==="ins"){V.innerHTML=`<p class="note">Realizadas = CERRADAS. Gestionadas = todo lo gestionado en el mes. ${unitNote}</p><div class="grid">${kpi("Realizadas en el periodo",fi(T.r),"",true)}${kpi("Realizadas "+pl(L.p),fi(L.r),"vs mes anterior "+delta(L.vr,true),true)}${kpi("Variación absoluta",fs(L.dr),"",true)}</div><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="card">${table([GuC,"Gestionadas","Realizadas","Var. abs.","Var. %","Tendencia"],m.map(r=>[bl(r.p),fi(r.g),fi(r.r),fs(r.dr),isNaN(r.vr)?"—":fs(r.vr)+"%",trend(r.dr)]))}</div>`;
+ if(TAB==="ins"){const di=instFilt(),IT=instTot(di),im=instSeries(di),ixs=im.map(r=>bs(r.p)),okR=rateOK(),nc=(v,den)=>!okR?"No calculable":den?fp(v):"n/d";
+  const ilin=Object.keys(LCOL).filter(l=>di.some(r=>r.lin===l)).map(l=>({l,...instTot(di.filter(r=>r.lin===l))}));
+  const sinMac=ilin.filter(z=>!z.cd).map(z=>pretty(z.l)),gapP=im.filter(r=>!r.cd).map(r=>bl(r.p));
+  const instH=`<h3 style="margin-top:18px">% de instalación sin y con convergente</h3>
+  <p class="note">Sin convergente = clientes CERRADOS (CLIENTE / CL UNICOS = 1) ÷ clientes gestionados. Con convergente = filas con MES A CONSIDERAR = INSTALADO (incluye «INSTALADO -2») ÷ filas con MES A CONSIDERAR informado (instalado + caído + pendiente). En ambos se excluyen DESCONECTADAS / DESCONECTADO = SI. No depende de «Contar por». <span class="pill">estado ${MODE()==="hoja"?"como el Excel (hoja de su mes)":"actualizado (último conocido)"}</span></p>
+  ${okR?"":`<div class="ins a">⚠️ Con el filtro de estado estos porcentajes no son calculables.</div>`}
+  ${sinMac.length?`<div class="ins a">⚠️ ${esc(sinMac.join(", "))}: el Excel no tiene la columna MES A CONSIDERAR, así que el % con convergente no se puede calcular.</div>`:""}
+  ${gapP.length&&!sinMac.length?`<div class="ins a">⚠️ Sin MES A CONSIDERAR informado en: ${esc(gapP.join(", "))} (n/d).</div>`:""}
+  <div class="grid">${kpi("% instalación sin convergente",nc(IT.ps,IT.sd),`${fi(IT.sn)} cerrados de ${fi(IT.sd)} clientes`,true)}${kpi("% instalación con convergente",nc(IT.pc,IT.cd),`${fi(IT.cn)} instalados de ${fi(IT.cd)} filas con MES A CONSIDERAR`,true)}${kpi("Excluidas por desconexión",fi(IT.xk)+" clientes",`${fi(IT.xn)} filas con DESCONECTADAS = SI`,true)}</div>
+  <div class="card" id="c3"></div>
+  <div class="card">${table([GuC,"Clientes gestionados","Clientes cerrados","% sin convergente","Filas MES A CONSIDERAR","Instalados","% con convergente","Desconectadas excluidas (filas)"],im.map(r=>[bl(r.p),fi(r.sd),fi(r.sn),nc(r.ps,r.sd),r.cd?fi(r.cd):"—",r.cd?fi(r.cn):"—",nc(r.pc,r.cd),fi(r.xn)]))}</div>
+  <div class="card">${table(["Línea","Clientes gestionados","Clientes cerrados","% sin convergente","Filas MES A CONSIDERAR","Instalados","% con convergente","Desconectadas excluidas (filas)"],ilin.map(z=>[pretty(z.l),fi(z.sd),fi(z.sn),nc(z.ps,z.sd),z.cd?fi(z.cd):"—",z.cd?fi(z.cn):"—",nc(z.pc,z.cd),fi(z.xn)]))}</div>`;
+  V.innerHTML=`<p class="note">Realizadas = CERRADAS. Gestionadas = todo lo gestionado en el mes. ${unitNote}</p><div class="grid">${kpi("Realizadas en el periodo",fi(T.r),"",true)}${kpi("Realizadas "+pl(L.p),fi(L.r),"vs mes anterior "+delta(L.vr,true),true)}${kpi("Variación absoluta",fs(L.dr),"",true)}</div><div class="two"><div class="card" id="c1"></div><div class="card" id="c2"></div></div><div class="card">${table([GuC,"Gestionadas","Realizadas","Var. abs.","Var. %","Tendencia"],m.map(r=>[bl(r.p),fi(r.g),fi(r.r),fs(r.dr),isNaN(r.vr)?"—":fs(r.vr)+"%",trend(r.dr)]))}</div>${instH}`;
+  if(okR)plot("c3",[{x:ixs,y:im.map(r=>r.sd?r.ps:null),name:"% sin convergente",mode:"lines+markers",line:{color:"#4A4D4E",width:2},marker:{size:8}},{x:ixs,y:im.map(r=>r.cd?r.pc:null),name:"% con convergente",mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8}}],{title:`% de instalación por ${Gu}`,height:380,yaxis:{ticksuffix:"%",rangemode:"tozero",gridcolor:"#eee"}},"Sin datos para calcular el % de instalación.");
   plot("c1",[{x,y:m.map(r=>r.g),name:"Gestionadas",type:"bar",marker:{color:"#BEBEBE"}},{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}}],{title:`Gestionadas vs realizadas por ${Gu}`,barmode:"group",height:380});
   const LN=Object.keys(LCOL).filter(l=>d.some(r=>r.lin===l));
   plot("c2",LN.map(l=>{const ml=series(d.filter(r=>r.lin===l));return{x:ml.map(r=>bs(r.p)),y:ml.map(r=>r.r),name:pretty(l),type:"bar",marker:{color:LCOL[l]}}}),{title:`Realizadas por línea de negocio y ${Gu}`,barmode:"stack",height:380,xaxis:{categoryorder:"array",categoryarray:x}},"No hay instalaciones realizadas con los filtros seleccionados.")}
@@ -572,7 +594,7 @@ const GUIDE={
  obj:"Cada objetivo muestra el <b>punto de partida</b> (mes base), el <b>valor actual</b> (último mes completo) y la <b>meta</b>. La línea discontinua es el camino previsto hasta la meta: si la línea roja (real) va por debajo en indicadores a la baja (o por encima en instalaciones), vamos bien. La barra indica el % del camino recorrido.",
  cmp:"Marca los meses que quieras comparar (por defecto, los 3 últimos). Las tablas y gráficos muestran cada mes elegido y la variación entre el primero y el último. Las flechas y colores indican si se mejora o empeora. «Lo detectado» resume en frases lo más relevante.",
  mot:"Muestra por qué se cancela. El % de cada motivo es sobre el total de cancelaciones de ese mes, por eso cada mes suma 100%.",
- ins:"Instalaciones realizadas (CERRADA) frente a todo lo gestionado, por mes, semana o día.",
+ ins:"Instalaciones realizadas (CERRADA) frente a todo lo gestionado, por mes, semana o día. <b>% instalación sin convergente</b> = clientes CERRADOS (CLIENTE / CL UNICOS = 1) de cada 100 clientes gestionados. <b>% instalación con convergente</b> = filas con MES A CONSIDERAR = INSTALADO (cuenta también las «-2») de cada 100 filas con MES A CONSIDERAR informado (instalado + caído + pendiente). En los dos se descartan las marcadas DESCONECTADAS = SI.",
  can:"Volumen y % de cancelación en el tiempo. En los mapas de calor, cuanto más rojo la casilla, más cancelaciones (o mayor %). «% s/ finalizadas» solo cuenta lo ya cerrado o cancelado (sin pendientes).",
  age:"Los mapas de calor muestran cada agente por mes: cuanto más rojo, más cancelaciones o mayor %. Ranking 1: quién acumula más cancelaciones. Ranking 2: quién tiene mayor % de cancelación, solo con un mínimo de gestiones para que sea justo.",
  cua:"Estadísticas para detectar agentes fuera de lo normal (atípicos) y si las cancelaciones se concentran en pocas personas.",
@@ -613,6 +635,7 @@ function xlsxSheets(){const d=filt(),min=+$("fMin").value||30,r2=v=>v==null||isN
   ["Evolutivo semanal",()=>evo(series(d,kW),lW)],
   ["Evolutivo diario",()=>evo(series(d,kD),p=>dm(p)+"/"+Math.floor(p/10000))],
   ["Por linea de negocio",()=>Object.entries(byKey(d,r=>r.lin)).map(([l,v])=>{const t=tot(v);return{"Linea":pretty(l),Gestionadas:t.g,Realizadas:t.r,Cancelaciones:t.c,Pendientes:t.a,"% cancelacion":r2(t.t)}})],
+  ["% instalacion",()=>{const di=instFilt(),ok=rateOK(),q=(v,den)=>ok&&den?r2(v):null;return[...instSeries(di,r=>r.p).map(r=>({Periodo:pl(r.p),Linea:"Todas",...r})),...Object.entries(byKey(di,r=>r.lin)).flatMap(([l,v])=>instSeries(v,r=>r.p).map(r=>({Periodo:pl(r.p),Linea:pretty(l),...r})))].map(r=>({Periodo:r.Periodo,Linea:r.Linea,"Clientes gestionados":r.sd,"Clientes cerrados":r.sn,"% sin convergente":q(r.ps,r.sd),"Filas MES A CONSIDERAR":r.cd,"Instalados":r.cn,"% con convergente":q(r.pc,r.cd),"Desconectadas excluidas (filas)":r.xn}))}],
   ["Motivos 3 meses",()=>{const l3=d.filter(r=>per3.includes(r.p)),byM=per3.map(p=>motives(l3.filter(r=>r.p===p)));return motives(l3).map(o=>{const x={Motivo:pretty(o.m)};per3.forEach((p,i)=>{const z=byM[i].find(q=>q.m===o.m)||{v:0,pct:0};x["Canc "+ps(p)]=z.v;x["% "+ps(p)]=r2(z.pct)});x.Total=o.v;x["% total"]=r2(o.pct);return x})}],
   ["Motivos por mes",()=>{const mo=motives(d).map(o=>o.m);return mo.map(m=>{const x={Motivo:pretty(m)};for(const p of pAll)x[ps(p)]=d.filter(r=>r.p===p&&r.mot===m).reduce((s,r)=>s+r.c,0);return x})}],
   ["Ranking cantidad",()=>[...ag].sort((a,b)=>b.c-a.c).map(f)],
@@ -626,7 +649,7 @@ const hex=c=>c.map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
 function heatRGB(v,vmax,vmin=0){const t=Math.max(0,Math.min(1,(v-vmin)/((vmax-vmin)||1)));let i=0;while(i<HSTOPS.length-2&&t>HSTOPS[i+1][0])i++;const [a,ca]=HSTOPS[i],[b,cb]=HSTOPS[i+1],f=(t-a)/(b-a||1);return{c:ca.map((x,k)=>Math.round(x+(cb[k]-x)*f)),dark:t>0.55}}
 function styleSheet(ws,rows){if(!rows.length)return;const cols=Object.keys(rows[0]),bd={style:"thin",color:{rgb:"E0E0E0"}},B={top:bd,bottom:bd,left:bd,right:bd};
  cols.forEach((c,ci)=>{const h=ws[XLSX.utils.encode_cell({r:0,c:ci})];if(h)h.s={fill:{fgColor:{rgb:"E60000"}},font:{bold:true,color:{rgb:"FFFFFF"}},alignment:{vertical:"center",wrapText:true},border:B};
-  const isPct=/^%|Avance %/.test(c),isVar=/^(Var|Dif)/.test(c),vals=rows.map(r=>r[c]).filter(v=>typeof v==="number"),mx=Math.max(1,...vals),mn=vals.length>2?Math.min(...vals):0;
+  const isPct=/^%|Avance %/.test(c)&&!/convergente/.test(c),isVar=/^(Var|Dif)/.test(c),vals=rows.map(r=>r[c]).filter(v=>typeof v==="number"),mx=Math.max(1,...vals),mn=vals.length>2?Math.min(...vals):0;
   rows.forEach((r,ri)=>{const ref=XLSX.utils.encode_cell({r:ri+1,c:ci});const cell=ws[ref];if(!cell)return;const st={border:B,font:{}};
    if(ri%2)st.fill={fgColor:{rgb:"F7F7F7"}};
    if(typeof r[c]==="number"){if(isPct){const h=heatRGB(r[c],mx,mn);st.fill={fgColor:{rgb:hex(h.c)}};st.font={bold:h.dark,color:{rgb:h.dark?"FFFFFF":"25282B"}};cell.z="0.0"}
@@ -693,6 +716,10 @@ async function exportPdf(openTab){
   await img([{x,y:m.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x,y:m.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}},{x,y:m.map(r=>r.a),name:"Pendientes",type:"bar",marker:{color:"#F2A600"}}],{title:"Evolución mensual ("+u+")",barmode:"group"});
   if(rateOK())await img([{x,y:m.map(r=>r.t),mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8},name:"% cancelación"}],{title:"% cancelación mensual",showlegend:false,yaxis:{ticksuffix:"%"}},60);
   tbl(["Mes","Gestionadas","Realizadas","Cancelaciones","Var. canc. %","% cancelación","Var. tasa p.p.","% s/ final."],m.map(r=>[pl(r.p),fi(r.g),fi(r.r),fi(r.c),isNaN(r.vc)?"-":fs(r.vc)+"%",fp(r.t),fs(r.vt),fp(r.tf)]),[32,22,22,22,22,22,20,20]);
+  {const di=instFilt(),IT=instTot(di),im=instSeries(di,r=>r.p),ok=rateOK(),q=(v,den)=>!ok?"No calc.":den?fp(v):"n/d";
+   h2("% de instalación sin y con convergente");para(`Sin convergente = clientes CERRADOS (CLIENTE / CL UNICOS = 1) / clientes gestionados. Con convergente = filas con MES A CONSIDERAR = INSTALADO (incluye «-2») / filas con MES A CONSIDERAR informado (instalado + caído + pendiente). Se excluyen DESCONECTADAS = SI. Periodo: sin convergente ${q(IT.ps,IT.sd)} (${fi(IT.sn)}/${fi(IT.sd)}); con convergente ${q(IT.pc,IT.cd)} (${fi(IT.cn)}/${fi(IT.cd)}).`,8.5,GREY);
+   if(ok)await img([{x:im.map(r=>ps(r.p)),y:im.map(r=>r.sd?r.ps:null),name:"% sin convergente",mode:"lines+markers",line:{color:"#4A4D4E",width:2},marker:{size:8}},{x:im.map(r=>ps(r.p)),y:im.map(r=>r.cd?r.pc:null),name:"% con convergente",mode:"lines+markers",line:{color:"#E60000",width:2},marker:{size:8}}],{title:"% de instalación mensual",yaxis:{ticksuffix:"%"}},60);
+   tbl(["Mes","Clientes gest.","Cerrados","% sin conv.","Filas MES A CONS.","Instalados","% con conv.","Desc. excl."],im.map(r=>[pl(r.p),fi(r.sd),fi(r.sn),q(r.ps,r.sd),r.cd?fi(r.cd):"-",r.cd?fi(r.cn):"-",q(r.pc,r.cd),fi(r.xn)]),[30,22,20,22,24,20,22,20])}
   for(const [tt,ser,lab] of [["Evolutivo por semana (últimas 8)",series(d,kW).slice(-8),lW],["Evolutivo por día (últimos 14 días con ventas)",series(d,kD).slice(-14),lD]]){if(!ser.length)continue;h2(tt);
    const xx=ser.map(r=>lab(r.p));await img([{x:xx,y:ser.map(r=>r.r),name:"Realizadas",type:"bar",marker:{color:"#4A4D4E"}},{x:xx,y:ser.map(r=>r.c),name:"Cancelaciones",type:"bar",marker:{color:"#E60000"}}],{title:tt+" ("+u+")",barmode:"group"},62);
    tbl(["Periodo","Gestionadas","Realizadas","Cancelaciones","% cancelación","Var. tasa p.p."],ser.map(r=>[lab(r.p),fi(r.g),fi(r.r),fi(r.c),fp(r.t),fs(r.vt)]),[42,28,28,28,28,28])}
