@@ -7,6 +7,16 @@
 [config]
 # Valores que pueden leer tus skills con ctx.config["..."]
 umbral_tasa_tipo_linea = 40
+# Seguimiento de pedidos: con cuántos días de antelación se avisa de que un pedido va a vencer
+aviso_dias_antes = 5
+
+# Plazo máximo en días desde la venta hasta el cierre del pedido, por línea de negocio.
+# PENDIENTE DE CONFIRMAR: 30 es un valor de partida, cámbialo por el plazo real de Vodafone y Lowi.
+[config.plazos_dias]
+"DEFECTO" = 30
+"VODAFONE PARTICULARES" = 30
+"VODAFONE CARTERA" = 30
+"LOWI" = 30
 
 # -----------------------------------------------------------------------------
 #  EQUIVALENCIAS: enseña que dos textos significan lo mismo

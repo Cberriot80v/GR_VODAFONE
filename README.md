@@ -116,7 +116,10 @@ Si llega un Excel con una estructura nueva, añade un `SheetSchema` en `src/gr_v
    - mes en curso frente al mismo tramo del mes anterior;
    - desglose por línea de negocio y motivos que suben o bajan;
    - backlog pendiente por antigüedad y agentes en alerta;
-   - conclusiones del analista.
+   - conclusiones del analista;
+   - **seguimiento de pedidos**: qué pedidos pendientes están fuera de plazo o vencen pronto, por coordinador y agente.
+     En la carpeta `por_agente` del informe queda un Excel por agente, listo para reenviar (el bot no los envía).
+     Los plazos se cambian en `extensiones/reglas.toml` → `[config.plazos_dias]`.
 3. Envía el aviso por **email** (con el informe adjunto) y una notificación de Windows.
 
 Si no hay cambios, no hace nada ni avisa. Si falla, avisa del error.

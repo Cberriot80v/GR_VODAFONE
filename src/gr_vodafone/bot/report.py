@@ -170,13 +170,14 @@ def build(data: pd.DataFrame, min_gestiones: int, prev_snapshot: dict | None, ar
 
 
 # ------------------------------------------------------------------ salida
+MAX_FILAS_HTML = 50   # el resto se consulta en el Excel adjunto
 SEM_COLOR = {"VERDE": "#008A17", "AMBAR": "#F2A600", "ROJO": "#E60000"}
 
 
 def _table_html(df: pd.DataFrame) -> str:
     if df is None or df.empty:
         return '<p style="color:#666">Sin datos.</p>'
-    d = df.copy()
+    d = df.head(MAX_FILAS_HTML).copy()
     for c in d.columns:
         if "%" in str(c) or "p.p." in str(c):
             vals = []
@@ -190,7 +191,9 @@ def _table_html(df: pd.DataFrame) -> str:
                    for c in d.columns)
     rows = "".join("<tr>" + "".join(f'<td style="padding:5px 10px;border-bottom:1px solid #eee">{html.escape(str(v))}</td>'
                                     for v in r) + "</tr>" for r in d.itertuples(index=False))
-    return f'<table style="border-collapse:collapse;font-size:13px;margin:6px 0 18px">{head and "<tr>" + head + "</tr>"}{rows}</table>'
+    nota = (f'<p style="color:#666;font-size:12px">Se muestran {MAX_FILAS_HTML} de {len(df)} filas; el resto está en el Excel adjunto.</p>'
+            if len(df) > MAX_FILAS_HTML else "")
+    return f'<table style="border-collapse:collapse;font-size:13px;margin:6px 0 18px">{head and "<tr>" + head + "</tr>"}{rows}</table>{nota}'
 
 
 def to_html(rep: GtrReport) -> str:

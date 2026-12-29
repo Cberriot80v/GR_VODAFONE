@@ -13,12 +13,14 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
+
 from ..config import PROJECT_ROOT, Settings
 from ..data.loader import load_all
 from ..data.sources import _is_excel, latest_per_family, list_local
 from ..export.excel import to_excel_bytes
 from ..extensions import manager as ext
-from . import alerts, report
+from . import alerts, report, seguimiento
 from .sync import STABLE_SECONDS, FeederBot, _sha256
 
 log = logging.getLogger("gr_vodafone.bot.runner")
@@ -114,6 +116,18 @@ class BotRunner:
         rep.tablas.update(reglas.tablas)
         rep.tablas.update(skills.tablas)
         ext_errors += reglas.errores + skills.errores
+
+        # 2c) Seguimiento de pedidos pendientes. Si falla, el informe GTR sale igualmente.
+        pedidos = None
+        try:
+            # Una fecha de venta futura mal escrita no debe poner todos los pedidos fuera de plazo
+            corte = min(flagged["fecha_venta"].max(), pd.Timestamp.today()).normalize()
+            pedidos = seguimiento.pedidos_pendientes(flagged, corte, rules.get("config"))
+            rep.conclusiones = seguimiento.conclusiones(pedidos) + rep.conclusiones
+            rep.tablas = {**seguimiento.tablas(pedidos), **rep.tablas}
+        except Exception as exc:
+            log.exception("Falló el seguimiento de pedidos")
+            ext_errors.append(f"Seguimiento de pedidos: {exc}")
         if ext_errors:
             rep.tablas["Avisos de extensiones"] = __import__("pandas").DataFrame({"Error": ext_errors})
 
@@ -127,6 +141,12 @@ class BotRunner:
         sheets = {name[:31]: df for name, df in rep.tablas.items() if df is not None and not df.empty}
         sheets["Conclusiones"] = __import__("pandas").DataFrame(rep.conclusiones, columns=["nivel", "conclusion"])
         xlsx_path.write_bytes(to_excel_bytes(sheets, {"Corte": rep.corte, "Semáforo": rep.semaforo}))
+        if pedidos is not None:
+            try:
+                resultado["archivos_agente"] = len(seguimiento.guardar_por_agente(pedidos, out / "por_agente", rep.corte))
+            except OSError as exc:
+                log.exception("No se pudieron guardar los Excel por agente")
+                resultado["error_por_agente"] = str(exc)
         resultado.update(informe=str(html_path), semaforo=rep.semaforo, errores_lectura=load.errors)
         log.info("Informe GTR generado: %s (semáforo %s)", html_path, rep.semaforo)
 
